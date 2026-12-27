@@ -1,15 +1,10 @@
 import {setImmediate as nextTurn} from 'node:timers/promises'
-import {roster,role,active,dayKey,latest,skill,providerName,memoryAvailable,unique} from '../shared/catalog.js'
-import {now,ticket,must,member,ids,string,record,plain,hash,patch,inspectBackup} from './store.js'
-import {collect,runSkill,taskPrompt,verifyEvidence,localStep,skillTitle} from './work.js'
-import {complete} from '../bridge/text.js'
+import {roster,role,active,dayKey,latest,skill,providerName,memoryAvailable,unique,definition,pairedText} from '../shared/catalog.js'
+import {now,ticket,must,member,ids,string,record,plain,hash,patch,inspectBackup,deadline,fieldLimit,InputError,projectEdit,todoEdit,removeLinks,validPlanId,parentOf} from './store.js'
+import {collect,runSkill,taskPrompt,reviewDelivery,localStep,skillTitle} from './work.js'
+import {complete,TextServiceError} from '../bridge/text.js'
 const jobBy=(s,id)=>{let j=s.jobs.find(item=>item.id===id);must(j,'没有这份委托',404);return j}
 const getRole=(s,id)=>{const r=role(id,s.guests);must(r&&r.status!=='retired','未找到该角色，或该成员已暂停');return r}
-const deadline=date=>{
- if(!date)return ''
- must(typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(+new Date(date+'T12:00:00'))&&dayKey(date+'T12:00:00')===date,'无效日期')
- return date
-}
 const noActive=s=>must(!s.jobs.some(j=>active(j.status)),'先取消或等待当前工作结束',409)
 const reason=msg=>string(msg??'',1800,false)
 const userFields=['title','context','goal','prior','sourceIds','memoryIds','history','due']
@@ -32,7 +27,7 @@ function buildJob(s,raw){
  const trial=profile.some(r=>r.status==='trial')
  must(!trial||team.length===1,'试岗只能单独开展')
  const j={
-  id:ticket(),type,owner,team,skill:name,trial,provider,created:now(),updated:now(),versions:[],
+  id:ticket(),type,owner,team,skill:name,trial,demo:raw.demo===true,provider,created:now(),updated:now(),versions:[],
   title:string(raw.title,type==='chat'?4000:220),goal:type==='chat'?'':string(raw.goal,800),
   context:string(raw.context??'',16000,false),prior:string(raw.prior??'',2000,false),due:deadline(raw.due),
   sourceIds:ids(raw.sourceIds??[],8),memoryIds:ids(raw.memoryIds??[],5),
@@ -42,13 +37,25 @@ function buildJob(s,raw){
   const c=jobBy(s,id)
   must(type==='chat'&&c.owner===owner&&c.type==='chat'&&c.status==='ready','只能引用与当前居民已完成的对话')
  }
- if(provider==='local'&&name!=='research')must(j.context,'请附上要处理的材料')
+ if(provider==='local'){
+  must(!j.memoryIds.length,'本机工具仅使用明示材料，请移除记忆选择')
+  if(name!=='research'){
+   must(!j.sourceIds.length,'只有本机找资料工具可使用书架出处，请移除选择')
+   must(j.context,'请附上要处理的材料')
+  }
+ }
  return j
 }
+function folderOf(s,j){
+ const folder=j.originFolder&&s.projects?.find(p=>p.id===j.originFolder)
+ if(!folder||j.versions.length&&!folder.tasks.includes(j.id))return null
+ return folder
+}
 function memoriesFor(s,j){
+ const folder=folderOf(s,j)
  return j.memoryIds.map(id=>{
   let m=s.memories.find(x=>x.id===id)
-  must(m&&memoryAvailable(m,j.owner,j.team,j.id),'记忆已撤回、已过期或不属于此范围，请重新选择')
+  must(m&&memoryAvailable(m,j.owner,j.team,j.id,now(),folder),'记忆已撤回、已过期或不属于此范围，请重新选择')
   return m
  })
 }
@@ -66,7 +73,7 @@ function checkRevision(j,body){
 function approveInputs(s,job,lib,feedback){
  const memories=memoriesFor(s,job)
  const sources=job.sourceIds.length||job.skill==='research'?collect(lib,job.title,job.sourceIds,feedback):[]
- const prompts=job.provider==='local'?[]:job.team.map(id=>({actor:id,prompt:taskPrompt(s,job,id,sources,memories,feedback)}))
+ const prompts=job.provider==='local'?[]:job.team.map(id=>({actor:id,prompt:job.pair?pairedText(job):taskPrompt(s,job,id,sources,memories,feedback)}))
  must(prompts.every(r=>r.prompt.length<=24000),'每次输入上限 24000 字，请减少材料')
  return {prompts,sources,memories}
 }
@@ -75,42 +82,83 @@ function prepared(s,b,lib){
  let j,feedback=''
  if(b.id){
   const last=jobBy(s,b.id);checkRevision(last,b)
+  must(!last.pair&&b.pair===undefined,'通道对照不可改稿，请重新核对题目')
   must(['blocked','changes','cancelled'].includes(last.status),'当前不能重新交付',409)
   must(last.versions.length<100,'此任务已到版本上限，请新建')
   const fresh=buildJob(s,{...last,...Object.fromEntries(userFields.filter(k=>b[k]!==undefined).map(k=>[k,b[k]]))})
-  j={...fresh,id:last.id,created:last.created,versions:last.versions,trial:last.trial}
-  feedback=reason(b.feedback??latest(last).decision)
- }else j=buildJob(s,b)
+  j={...fresh,id:last.id,created:last.created,versions:last.versions,originFolder:last.originFolder,parent:last.parent,trial:last.trial,important:last.important===true,retests:last.retests||[]}
+  feedback=reason(b.feedback??(Object.hasOwn(latest(last),'pastDecision')?'':latest(last).decision))
+ }else{
+  j=buildJob(s,b)
+  if(b.pair!==undefined){
+   must(typeof b.pair==='string'&&j.demo&&j.type==='task'&&j.skill==='write'&&j.owner==='kimi-code'&&j.team.length===1&&j.provider!=='local'&&!j.trial,'同题对照只使用独立的一次文字演练')
+   must(!b.projectId&&b.parent===undefined&&!b.improvement&&!j.history.length&&!j.sourceIds.length&&!j.memoryIds.length&&!j.due&&!j.prior&&!b.feedback,'只允许本次输入的问题、标准和材料')
+   j.pair={from:b.pair,stamp:hash(pairedText(j))}
+   if(b.pair){
+    const first=jobBy(s,b.pair)
+    must(first.pair?.from===''&&first.status==='tested'&&first.provider!==j.provider,'请先完成第一份答复，再使用另一条通道')
+    must(j.pair.stamp===first.pair.stamp,'两次题目不一致，请重新起题')
+    must(!s.jobs.some(x=>x.pair?.from===first.id&&(x.status==='tested'||active(x.status))),'这次对照已经发出或完成',409)
+   }
+  }
+  if(b.parent!==undefined){
+   must(j.type==='task'&&!j.trial,'只有正式委托可以接续原稿')
+   j.parent=parentOf(s,b.parent)
+   if(jobBy(s,j.parent.id).demo)j.demo=true
+  }
+ }
+ let improvement=null
+ if(b.improvement!==undefined){
+  const link=b.improvement
+  must(plain(link)&&validPlanId(link.item)&&!b.id&&!b.parent&&!j.demo&&!j.trial&&j.type==='task','请从试用意见新建一份正式委托')
+  const record=s.checkins?.find(e=>e.item===link.item)
+  must(record&&record.mark==='fix'&&record.id===link.id,'试用意见已变化，请回建设手帐重新核对。',409)
+  must(!record.job,'这条意见已有改进委托，请打开原单。',409)
+  improvement={item:record.item,id:record.id}
+ }
+ let project=null
+ if(b.projectId){
+  must(!b.id&&j.type!=='chat'&&!j.trial,'只能从项目发起新的正式委托')
+  project=s.projects?.find(item=>item.id===b.projectId)
+  must(project?.status==='open'&&project.updated===b.projectUpdated,'项目分工已变化，请重新打开项目。',409)
+  must(j.team.every(id=>project.team.includes(id)),'有成员不在本项目小队，请先调整项目分工或另起委托。')
+  j.originFolder=project.id
+ }
  const ctx=approveInputs(s,j,lib,feedback)
- return {j,feedback,...ctx}
+ return {j,feedback,project,improvement,scope:folderOf(s,j),...ctx}
 }
 function confirmation(plan){
  const {j,prompts,feedback,sources}=plan
- return hash({owner:j.owner,team:j.team,provider:j.provider,prompts,sourceIds:sources.map(x=>x.id),type:j.type,feedback})
+ const p=plan.scope
+ return hash({pair:j.pair,improvement:plan.improvement,demo:j.demo,parent:j.parent,project:p&&[p.id,p.updated,p.lead,p.team,p.goal],id:j.versions.length?j.id:undefined,n:j.versions.length,skill:j.skill,owner:j.owner,team:j.team,provider:j.provider,prompts,sourceIds:sources.map(x=>x.id),type:j.type,feedback})
 }
-const readableError=e=>e.status||e.safe?String(e.message).slice(0,340):'执行未完成，请检查输入或稍后重试'
-export function createEngine({store,library,model=complete,providers=[],notify=()=>{}}){
- let working=false,controller=null,current='',disposed=false
+const readableError=e=>e instanceof InputError||e instanceof TextServiceError?e.message:'执行未完成，请检查输入或稍后重试'
+const checkLength=text=>must(text.length<=fieldLimit,'结果过长，无法完整保存。请拆分材料或缩小任务范围后重试。')
+export function createEngine({store,library,model=complete,providers=[],benchmarks=[],notify=()=>{}}){
+ let working=false,controller=null,current='',disposed=false,queueFault=''
  const ctx=new Map(),previewKeys=new Map()
  const update=(fn,revision)=>{const v=store.edit(fn,revision);notify(store.state.revision);return v}
- const getState=()=>({...store.state,hasRollback:store.hasRollback,providers,calls:store.calls})
+ const getState=()=>({...store.state,hasRollback:store.hasRollback,providers,calls:store.calls,queueFault})
  function checkAvailability(j){
   if(j.provider!=='local'){
+   if(j.pair&&!j.pair.from)must(['codex','claude'].every(name=>providers.some(p=>p.name===name&&p.ready)),'目前不足两条已登录的通道，没有发出试题',409)
    must(providers.some(p=>p.name===j.provider&&p.ready),'所选文字通道暂不可用，请刷新通道状态。',409)
    const pending=store.state.jobs.filter(x=>active(x.status)&&x.provider!=='local').reduce((a,x)=>a+x.team.length-(latest(x).startedCalls||0),0)
-   must(store.calls+j.team.length+pending<=store.state.settings.limit,'今日模型调用上限不足，请缩小队伍或调整设置',409)
+   must(store.calls+j.team.length+pending+(j.pair&&!j.pair.from?1:0)<=store.state.settings.limit,'今日模型调用上限不足，请缩小队伍或调整设置',409)
   }
  }
  function preview(b){
+  must(!queueFault,queueFault,503)
   const plan=prepared(store.state,b,library)
   checkAvailability(plan.j)
   for(const [key,v] of previewKeys)if(v.expires<now())previewKeys.delete(key)
   if(previewKeys.size>50)previewKeys.delete(previewKeys.keys().next().value)
   const key=ticket()
   previewKeys.set(key,{sig:confirmation(plan),expires:now()+5*60000})
-  return {key,provider:plan.j.provider,team:plan.j.team,prompts:plan.prompts,sources:plan.sources,feedback:plan.feedback}
+  return {key,demo:plan.j.demo,provider:plan.j.provider,team:plan.j.team,prompts:plan.prompts,sources:plan.sources,feedback:plan.feedback}
  }
  function submit(b){
+  must(!queueFault,queueFault,503)
   const plan=prepared(store.state,b,library),{j,feedback,sources,prompts}=plan
   checkAvailability(j)
   must(!store.state.jobs.some(x=>active(x.status)&&x.title===j.title&&x.owner===j.owner),'已有同题委托在处理',409)
@@ -125,6 +173,13 @@ export function createEngine({store,library,model=complete,providers=[],notify=(
   update(s=>{
    if(b.id)s.jobs[s.jobs.findIndex(x=>x.id===job.id)]=job
    else s.jobs.unshift(job)
+   if(plan.improvement){
+    const note=s.checkins.find(r=>r.id===plan.improvement.id)
+    note.job=job.id
+    record(s,'checkin','来自建设手帐第 '+note.item+' 项的改进委托',job.id)
+   }
+   if(plan.project)projectEdit(s,{action:'attach',id:plan.project.id,updated:plan.project.updated,job:job.id})
+   if(job.parent&&!b.id)record(s,'handover','从第 '+job.parent.n+' 稿拟定下一单',job.id,'owner')
    record(s,'submitted',job.type==='chat'?'已发起对话':'已交出第 '+job.versions.length+' 稿委托',job.id,'owner',job.trial)
   })
   ctx.set(job.id,prompts)
@@ -132,19 +187,22 @@ export function createEngine({store,library,model=complete,providers=[],notify=(
   return {id:job.id}
  }
  function cancelJob(s,j,label){
-  mark(j,'cancelled');latest(j).error=label
+  const v=latest(j)
+  if(v.error||v.decision)v.cancellation=label
+  else v.error=label
+  mark(j,'cancelled')
   record(s,'cancelled',label,j.id,'owner',j.trial)
  }
  function stop(id){
   ctx.delete(id);if(current===id)controller?.abort()
  }
  async function pump(){
-  if(disposed||working||store.state.settings.paused)return
+  if(disposed||queueFault||working||store.state.settings.paused)return
   const j=store.state.jobs.slice().reverse().find(v=>v.status==='queued')
   if(!j)return
   const {id,provider}=j,n=j.versions.length
   working=true;current=id;controller=new AbortController()
-  const {signal}=controller
+  const {signal}=controller,prompts=ctx.get(id)
   const valid=()=>{
    const job=store.state.jobs.find(x=>x.id===id)
    return !disposed&&!signal.aborted&&job&&job.versions.length===n&&active(job.status)
@@ -154,7 +212,9 @@ export function createEngine({store,library,model=complete,providers=[],notify=(
    update(s=>{const job=jobBy(s,id);fn(s,job,latest(job))})
    return true
   }
+  let processor=j.owner
   const emit=(actor,tool,output,usage)=>advance((s,j,v)=>{
+   checkLength(output)
    const at=now();v.steps.push({actor,tool,at,output,usage:usage||null});j.updated=at
    record(s,'step',tool+' · 已交回第 '+v.steps.length+' 步',id,actor,j.trial)
   })
@@ -165,22 +225,20 @@ export function createEngine({store,library,model=complete,providers=[],notify=(
    if(provider==='local'){
     await nextTurn()
     if(!valid())return
-    const stored=memoriesFor(store.state,j)
-    const material=[j.context,...stored.map(m=>m.text)].filter(Boolean).join('\n')
-    const effective={...j,context:material}
     if(j.skill==='research')must(sources.length,'找不到可核对的资料。请缩短题目或指定资料后重新提交。')
-    output=runSkill(store.state,effective,sources).slice(0,48000)
+    output=runSkill(store.state,j,sources)
     emit(j.owner,'本机 · '+skillTitle(j.skill),output)
     for(const actor of j.team.slice(1)){
+     processor=actor
      await nextTurn()
      if(!valid())return
-     emit(actor,'本机 · 岗位复查',localStep(actor,j,output,sources,library).slice(0,4000))
+     emit(actor,'本机 · 岗位复查',localStep(actor,j,output,sources,library))
     }
    }else{
-    const prompts=ctx.get(id)
     must(prompts?.length===j.team.length,'文字预览已失效，需重新确认')
     const drafts=[]
     for(const {actor,prompt} of prompts){
+     processor=actor
      if(!valid())return
      memoriesFor(store.state,j)
      must(!store.state.settings.paused&&store.calls<store.state.settings.limit,'暂停或额度不足')
@@ -190,10 +248,9 @@ export function createEngine({store,library,model=complete,providers=[],notify=(
       v.startedCalls=(v.startedCalls||0)+1
       v.actor=actor
      })
-     let result
-     try{result=await model(provider,prompt,signal)}catch(e){e.safe=true;throw e}
+     const result=await model(provider,prompt,signal)
      if(!valid())return
-     must(typeof result.text==='string'&&result.text.trim(),'文字服务未返回内容')
+     must(typeof result?.text==='string'&&result.text.trim(),'文字服务未返回内容')
      advance(s=>{const call=s.usage.find(c=>c.id===callId);if(call)call.usage=result.usage||null})
      if(!emit(actor,providerName[provider],result.text,result.usage))return
      drafts.push((prompts.length>1?'【'+getRole(store.state,actor).name+' · 同通道分岗作答】\n':'')+result.text)
@@ -201,19 +258,37 @@ export function createEngine({store,library,model=complete,providers=[],notify=(
     output=drafts.join('\n\n')
    }
    if(!valid())return
-   const review=verifyEvidence(library,sources,output)
+   checkLength(output)
+   const review=reviewDelivery(library,j,sources,output)
    advance((s,j,v)=>{
     v.output=output
     v.check=review.message
     v.flags=review.issues
-    if(j.skill==='research'&&sources.length<3)v.check+='\n实际只有 '+sources.length+' 条材料，未满三条。'
+    if(j.skill==='research'&&!j.sourceIds.length&&sources.length<3)v.check+='\n实际只有 '+sources.length+' 条材料，未满三条。'
     if(v.n>1&&j.versions.at(-2).output===output)v.check+='\n与上一稿完全相同。请核对修改要求，必要时调整输入。'
+    checkLength(v.check)
+    if(j.pair){
+     mark(j,'tested')
+     record(s,'tested',providerName[j.provider]+' 已交回对照练习',id,j.owner)
+     return
+    }
     mark(j,'ready')
     record(s,'ready',j.type==='chat'?'收到了回答':'第 '+v.n+' 稿已交付，待你验收',id,j.owner,j.trial)
    })
   }catch(e){
-   advance((s,j,v)=>{mark(j,'blocked');v.error=readableError(e);record(s,'blocked','需你处理 · 查看原因',id,j.owner,j.trial)})
-  }finally{working=false;controller=null;current='';ctx.delete(id);if(!disposed)setImmediate(pump)}
+   try{
+    advance((s,j,v)=>{mark(j,'blocked');v.actor=processor;v.error=readableError(e);record(s,'blocked','需你处理 · 查看原因',id,processor,j.trial)})
+   }catch{
+    // Even marking this job blocked failed. Leave the durable revision untouched;
+    // a restart will interrupt pending jobs without dispatching them again.
+    queueFault='存档写入失败，已停止派发。请检查磁盘空间和是否有多个服务在运行，重开服务后核对未完成的委托。'
+    ctx.clear();previewKeys.clear()
+   }
+  }finally{
+   working=false;controller=null;current=''
+   if(ctx.get(id)===prompts)ctx.delete(id)
+   if(!disposed&&!queueFault)setImmediate(pump)
+  }
  }
  function decide(b){
   const next=member(b.action,['cancelled','changes','accepted','rejected','reflect','reopen'])
@@ -225,17 +300,26 @@ export function createEngine({store,library,model=complete,providers=[],notify=(
    must(j.type!=='chat','聊天无需验收')
    if(next==='reflect'){
     must(j.status==='accepted'&&note,'请先验收，并写下复盘')
+    const previous=v.reflectionVersion??(j.reflection?1:0)
+    must((b.expectedReflection??0)===previous,'复盘已在另一窗口更改，请先核对',409)
+    v.reflectionVersion=previous+1
     j.reflection=note;j.reflected=now()
     record(s,'reflection','记录了一次复盘',j.id,'owner',j.trial);return
    }
    if(next==='reopen'){
     must(j.status==='accepted'&&note,'请填写撤回原因')
+    if(j.reflection){v.reflection=j.reflection;v.reflected=j.reflected;delete j.reflection;delete j.reflected}
     v.pastDecision=v.decision;v.decision=note;mark(j,'changes')
     record(s,'changes','已撤回采纳，移出展馆',j.id,'owner',j.trial);return
    }
    must(j.status==='ready','不能跳过交付或重复验收',409)
    must(next==='accepted'||note,'请说明原因')
-   if(next==='accepted')must(v.output.trim()&&!v.flags?.length,'引用检查有未处理项，请退回修订')
+   if(next==='accepted'){
+    must(!v.flags?.length,'引用检查有未处理项，请退回修订')
+    // A restored or older draft may refer to a previous edition of the shelf.
+    const check=reviewDelivery(library,j,v.sources,v.output)
+    must(check.ok,'当前引用核验失败，'+check.issues[0]+'。请退回修订后重新提交。')
+   }
    mark(j,next);v.decision=note
    record(s,next,{changes:'退回修改',accepted:'本人采纳',rejected:'已驳回'}[next]+' · 第 '+v.n+' 稿',j.id,'owner',j.trial)
   })
@@ -258,18 +342,23 @@ export function createEngine({store,library,model=complete,providers=[],notify=(
     must(m,'记录已移除',409)
     must(m.updated===b.updated,'记录已变化，请重新打开',409)
     must(!s.jobs.some(j=>active(j.status)&&j.memoryIds.includes(b.id)),'正在使用这条记忆，先停止该委托')
-    if(b.action==='delete'){s.memories=s.memories.filter(a=>a.id!==b.id);record(s,'forget','已删除一条记忆');return}
+    if(b.action==='delete'){s.memories=s.memories.filter(a=>a.id!==b.id);removeLinks(s,b.id);record(s,'forget','已删除一条记忆');return}
     if(['withdraw','renew'].includes(b.action)){
      m.withdrawn=b.action==='withdraw';m.updated=Math.max(now(),m.updated+1);record(s,'memory',m.withdrawn?'已停用记忆':'已恢复记忆',m.id);return
     }
    }
-   const scope=member(b.scope,['personal','resident','team','project'])
+   const scope=member(b.scope,['personal','resident','team','project','folder'])
    const until=deadline(b.until)
-   const team=scope==='team'?ids(b.team):[]
+   const folder=scope==='folder'&&s.projects?.find(p=>p.id===b.folder)
+   if(scope==='folder'){
+    must(folder&&folder.status==='open'&&b.folderUpdated===folder.updated,'项目或分工已改变，请重新核对引用范围',409)
+    for(const id of folder.team)must(getRole(s,id).status!=='trial','试岗成员暂不可读取项目记忆')
+   }
+   const team=scope==='folder'?[...folder.team]:scope==='team'?ids(b.team):[]
    if(scope==='team'){must(team.length>=2,'至少选择两位成员');team.forEach(id=>getRole(s,id))}
    const owner=scope==='resident'?getRole(s,b.owner).id:''
-   if(scope==='project'||b.job)jobBy(s,b.job)
-   const r={id:mId,scope,owner,team,until,job:b.job||'',text:string(b.text,3000),source:string(b.source||'亲自记录',250),withdrawn:m?.withdrawn||false,created:m?.created||now(),updated:Math.max(now(),(m?.updated||0)+1)}
+   if(scope==='project'||b.job)must(jobBy(s,b.job).type!=='chat','请选择一份委托或圆桌')
+   const r={id:mId,scope,owner,team,until,folder:folder?.id||'',job:b.job||'',text:string(b.text,3000),source:string(b.source||'亲自记录',250),withdrawn:m?.withdrawn||false,created:m?.created||now(),updated:Math.max(now(),(m?.updated||0)+1)}
    if(m)Object.assign(m,r);else s.memories.unshift(r)
    record(s,'memory',m?'已更正记忆':'本人保留了一条记忆',mId)
   })
@@ -288,9 +377,15 @@ export function createEngine({store,library,model=complete,providers=[],notify=(
     must(g,'找不到这位候选')
     must(!s.jobs.some(j=>active(j.status)&&j.team.includes(id)),'请先结束在办事项')
     if(b.action==='activate'){
-     must(g.status==='trial'&&s.jobs.some(j=>j.trial&&j.owner===b.id&&j.status==='accepted'),'需本人采纳一次试岗成果')
+     const trial=s.jobs.find(j=>j.type==='task'&&j.trial&&!j.demo&&j.owner===b.id&&j.status==='accepted'&&(!b.job||j.id===b.job))
+     must(g.status==='trial'&&trial&&(!b.job||b.n===latest(trial).n),'需要本人采纳本岗的试岗成果。演练示例不能用于转正。')
+     g.qualification={job:trial.id,n:latest(trial).n,at:now()}
      g.status='active'
-    }else{must(b.action==='retire','请选择有效操作');g.status='retired'}
+    }else{
+     must(b.action==='retire'&&g.status!=='retired','请选择有效操作')
+     g.status='retired'
+     s.settings.team=s.settings.team.filter(x=>x!==g.id)
+    }
    }
    record(s,'guest',b.id?(b.action==='activate'?'岗位转正':'岗位停用'):'登记试岗',id)
   })
@@ -302,6 +397,61 @@ export function createEngine({store,library,model=complete,providers=[],notify=(
    case 'preview':return preview(b)
    case 'submit':return submit(b)
    case 'decision':return decide(b)
+   case 'benchmark':return update(s=>{
+    const card=benchmarks.find(t=>t.id===b.id)
+    must(card&&definition(card)===b.definition,'验收题已更新，请重新打开题库',409)
+    s.pickedCases??=[]
+    const prior=s.pickedCases.find(t=>t.id===card.id)
+    must((prior?.updated??null)===b.updated,'选择已变化，请重新核对',409)
+    member(b.action,['keep','remove'])
+    if(b.action==='remove'){
+     must(prior,'这道题还没有选用')
+     s.pickedCases=s.pickedCases.filter(t=>t.id!==card.id)
+    }else{
+     must(prior?.definition!==b.definition,'已纳入固定题',409)
+     const record={id:card.id,definition:b.definition,updated:Math.max(now(),(prior?.updated||0)+1)}
+     if(prior)Object.assign(prior,record);else s.pickedCases.push(record)
+    }
+    record(s,'benchmark',(b.action==='keep'?'纳入固定验收题 ':'移出固定验收题 ')+card.id,card.id)
+   })
+   case 'checkin':return update(s=>{
+    s.checkins??=[]
+    must(validPlanId(b.item),'无效的计划编号')
+    const current=s.checkins.find(r=>r.item===b.item)
+    must((current?.id||'')===b.latest,'这项已有新的试用记录，请重新核对',409)
+    if(b.action==='remove'){
+     const i=s.checkins.findIndex(r=>r.id===b.id&&r.item===b.item)
+     must(i>=0,'没有这条试用记录')
+     s.checkins.splice(i,1)
+     record(s,'checkin','删除一条试用记录','plan-'+b.item)
+     return
+    }
+    must(b.action==='add'&&s.checkins.length<3000,'请先整理试用记录')
+    const entry={id:ticket(),item:b.item,at:now(),mark:member(b.mark,['pass','fix','later']),text:string(b.text,1400)}
+    s.checkins.unshift(entry)
+    record(s,'checkin','记录第 '+b.item+' 项试用结果','plan-'+b.item)
+    return {id:entry.id}
+   })
+   case 'project':return update(s=>projectEdit(s,b))
+   case 'todo':return update(s=>todoEdit(s,b))
+   case 'importance':return update(s=>{
+    const j=jobBy(s,b.id);checkRevision(j,b)
+    must(j.type!=='chat'&&!j.trial&&!j.demo&&typeof b.important==='boolean','仅正式委托可标记为重要')
+    must((j.important===true)!==b.important,'已设置，请刷新后查看',409)
+    j.important=b.important
+    record(s,'importance',j.important?'列为重要委托':'取消重要标记',j.id)
+   })
+   case 'retest':return update(s=>{
+    const j=jobBy(s,b.id);checkRevision(j,b)
+    must(j.status==='accepted'&&j.type!=='chat'&&!j.trial&&!j.demo,'请先采纳正式委托')
+    j.retests??=[]
+    must(b.count===j.retests.length,'复验已变化，请刷新查看',409)
+    const t={id:ticket(),n:b.n,at:now()}
+    for(const k of ['question','dissent','before','after','outcome'])t[k]=string(b[k],1200)
+    must(t.question!==j.title,'请用一个不同于原委托的新问题复验')
+    j.retests.push(t)
+    record(s,'retest','对第 '+t.n+' 稿完成一次判断复验',j.id)
+   })
    case 'settings':return setting(b)
    case 'guest':return guest(b)
    case 'memory':return memory(b)
@@ -311,6 +461,7 @@ export function createEngine({store,library,model=complete,providers=[],notify=(
     const j=jobBy(s,b.id)
     must(j.type==='chat'&&!active(j.status)&&!s.jobs.some(j=>active(j.status)&&j.history.includes(b.id)),'请先停止正在进行的对话')
     s.jobs=s.jobs.filter(v=>v.id!==j.id)
+    removeLinks(s,b.id)
     record(s,'forget','删除一条对话')
    })
    case 'inspect':return inspectBackup(b.backup)
@@ -326,5 +477,5 @@ export function createEngine({store,library,model=complete,providers=[],notify=(
    default:must(false,'不支持的操作',404)
   }
  }
- return {getState,action,shutdown(){disposed=true;controller?.abort();ctx.clear();previewKeys.clear()}}
+ return {getState,get queueFault(){return queueFault},action,shutdown(){disposed=true;controller?.abort();ctx.clear();previewKeys.clear()}}
 }

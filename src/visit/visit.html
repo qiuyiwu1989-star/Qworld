@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>懿世界 · 参观</title>
+<link href="/visit.css" rel="stylesheet"><link rel="icon" href="/favicon.svg">
+</head>
+<body>
+<main hidden>
+<canvas aria-label="点地面散步，点物件参观。也可以用方向键移动。"></canvas>
+<header><div class="island"><img width="36" height="36" src="/favicon.svg" alt=""><b id="name"></b></div><span id="timer"></span><button id="exit">结束参观</button></header>
+<nav aria-label="三个景点"></nav>
+<footer><div class="guide"><b id="topic">来走走吧</b><p id="message" aria-live="polite">点地面散步，点名字参观。这里不显示主人的工作和记忆。</p></div>
+<button id="time">看夜景</button></footer>
+</main>
+<section role="status">正在核对参观入口…</section>
+<script type="module" src="/visit.js"></script>
+</body></html>

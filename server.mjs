@@ -1,11 +1,17 @@
+import {recheck} from './src/eval/replay.mjs'
+import {createVisits} from './src/visit/server.mjs'
+import {createRelay} from './src/device/index.js'
+import {speech} from './src/bridge/voice.js'
 import http from 'node:http'
 import {readFileSync as read, writeFileSync as write,existsSync,mkdirSync} from 'node:fs'
 import {randomBytes,timingSafeEqual} from 'node:crypto'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {resolve,join} from 'node:path'
 import {createLibrary} from './src/library/index.js'
+import {readWorkLinks} from './src/library/links.mjs'
 import {createEngine} from './src/runtime/engine.js'
 import {openStore,backup,must,string,plain} from './src/runtime/store.js'
+import {dayKey} from './src/shared/catalog.js'
 import {probe} from './src/bridge/text.js'
 const root=fileURLToPath(new URL('.',import.meta.url))
 export const portNumber=47826
@@ -40,11 +46,18 @@ async function parse(req,limit){
 }
 export async function serve({port=portNumber,folder=join(root,'local'),dir=join(root,'dist'),key=installKey(folder),library=createLibrary(readJSON(join(root,'local/library.json'),[])),history=makeHistory(readJSON(join(root,'local/history.json'),{})),model,providers}={}){
  const pages=new Map([['/',['index.html','text/html']],['/app.js',['app.js','text/javascript']],['/app.css',['app.css','text/css']],['/plan',['plan.html','text/html']],['/fallback.webp',['fallback.webp','image/webp']],['/favicon.svg',['favicon.svg','image/svg+xml']]])
- let origin,store,engine,probing
+ for(let i=0;i<6;i++)pages.set('/face-'+i+'.png',['face-'+i+'.png','image/png'])
+ for(let n of ['shore','waltz'])pages.set('/'+n+'.mp3',[n+'.mp3','audio/mpeg'])
+ pages.set('/Three-LICENSE.txt',['Three-LICENSE.txt','text/plain'])
+ const workFor=readWorkLinks()
+ const visits=createVisits(dir)
+ const tickets=new Map(),readings=new Set()
+ let origin,store,engine,probing,relay,closing=false
+ const devices=()=>relay??=createRelay({folder:join(folder,'device'),getState:()=>store.state})
  let channels=providers||['codex','claude'].map(name=>({name,ready:false,reason:'核对客户端中'}))
  function check(){
   if(providers)return Promise.resolve(providers)
-  if(!probing)probing=Promise.all(['codex','claude'].map(probe)).then(a=>{channels.splice(0,channels.length,...a);return a}).finally(()=>{probing=null})
+  if(!probing)probing=Promise.all(['codex','claude'].map(probe)).then(a=>{channels.splice(0,channels.length,...a.map(x=>({...x,checkedAt:Date.now()})));return channels}).finally(()=>{probing=null})
   return probing
  }
  const server=http.createServer({requestTimeout:30000,headersTimeout:10000},async(req,res)=>{
@@ -61,16 +74,53 @@ export async function serve({port=portNumber,folder=join(root,'local'),dir=join(
    if(req.method==='GET'&&pages.has(path)){
     const [file,mime]=pages.get(path)
     must(existsSync(join(dir,file)),'前端文件尚未生成',404)
-    return reply(res,200,read(join(dir,file)),mime+(mime.startsWith('image')?'':'; charset=utf-8'))
+    if(mime==='audio/mpeg'){
+     const data=read(join(dir,file))
+     res.setHeader('Accept-Ranges','bytes')
+     const range=req.headers.range
+     if(range){
+      const match=/^bytes=(\d*)-(\d*)$/.exec(range)
+      const start=match?.[1]?Number(match[1]):Math.max(0,data.length-Number(match?.[2]))
+      const end=match?.[2]&&match[1]?Math.min(Number(match[2]),data.length-1):data.length-1
+      if(!match||!Number.isSafeInteger(start)||start>end){
+       res.setHeader('Content-Range','bytes */'+data.length);return reply(res,416,{error:'范围无效'})
+      }
+      res.setHeader('Content-Range','bytes '+start+'-'+end+'/'+data.length)
+      res.setHeader('Content-Length',end-start+1)
+      return reply(res,206,data.subarray(start,end+1),mime)
+     }
+     res.setHeader('Content-Length',data.length)
+     return reply(res,200,data,mime)
+    }
+    return reply(res,200,read(join(dir,file)),mime+(/^(image|audio)/.test(mime)?'':'; charset=utf-8'))
    }
    must(path.startsWith('/api/'),'未找到入口',404)
    must(!req.headers.origin||req.headers.origin===origin,'来源不符',403)
+   if(path==='/api/pair'&&req.method==='POST'){
+    must(req.headers.origin===origin&&engine&&!closing,'请重新启动本机入口',403)
+    const id=req.headers['x-isle-key'],expires=tickets.get(id)
+    tickets.delete(id)
+    must(expires&&expires>=Date.now(),'这次进岛链接已用过或已过期，请重新双击启动入口',401)
+    return reply(res,200,{session:key})
+   }
    must(trusted(req.headers['x-isle-key'],key),'请从本机启动入口重新进岛',401)
+   must(!closing,'服务正在关闭',503)
    must(engine,'正在加载本地存档',503)
    const route=path.slice(5)
    if(req.method==='GET'){
+    if(route==='visit')return reply(res,200,visits.info())
+    if(route==='relay')return reply(res,200,devices().list())
+    if(route==='device-kit'){
+     must(existsSync(join(dir,'device.zip')),'暂时没有设备工具包',404)
+     return reply(res,200,read(join(dir,'device.zip')),'application/zip')
+    }
+    if(route==='plan'){
+     const data=readJSON(join(dir,'plan-data.json'),null)
+     must(data?.items?.length===64,'请先构建计划',404)
+     return reply(res,200,data)
+    }
     if(route==='state')return reply(res,200,engine.getState())
-    if(route==='revision')return reply(res,200,{revision:store.state.revision})
+    if(route==='revision')return reply(res,200,{revision:store.state.revision,queueFault:engine.queueFault,day:dayKey()})
     if(route==='backup')return reply(res,200,backup(store.state))
     if(route==='history')return reply(res,200,history)
     if(route==='shelves')return reply(res,200,library.items)
@@ -82,12 +132,44 @@ export async function serve({port=portNumber,folder=join(root,'local'),dir=join(
     }
     if(route==='card'){
      const item=library.get(params.get('id'));must(item,'资料已移除',404)
-     return reply(res,200,{item,citation:library.cite(item.id,string(params.get('q')||'',240,false))})
+     return reply(res,200,{item,work:workFor(item),citation:library.cite(item.id,string(params.get('q')||'',240,false))})
     }
     must(false,'无此查询',404)
    }
    must(req.method==='POST'&&req.headers.origin===origin,'仅允许同源提交',403)
    const body=await parse(req,['inspect','restore'].includes(route)?50*1024*1024:190000)
+   must(!closing,'服务正在关闭',503)
+   if(route==='recheck')return reply(res,200,await recheck(body,()=>store.state.pickedCases||[]))
+   if(route==='launch'){
+    const at=Date.now()
+    for(const [id,expiry] of tickets)if(expiry<at)tickets.delete(id)
+    if(tickets.size>8)tickets.delete(tickets.keys().next().value)
+    const ticket=randomBytes(24).toString('hex')
+    tickets.set(ticket,at+120000)
+    return reply(res,200,{ticket})
+   }
+   if(route==='visit'){
+    must(['begin','revoke'].includes(body.action),'请选择创建或结束')
+    const result=body.action==='begin'?await visits.begin(body.place):visits.revoke(body.id)
+    return reply(res,200,{result,state:engine.getState()})
+   }
+   if(route==='voice'){
+    const controller=new AbortController()
+    res.once('close',()=>controller.abort())
+    readings.add(controller)
+    try{return reply(res,200,await speech(body.text,controller.signal),'audio/wav')}
+    finally{readings.delete(controller)}
+   }
+   if(route==='stop'){
+    must(!store.state.jobs.some(j=>['queued','running'].includes(j.status)),'请先在设置中暂停接单，或等所有任务完成。',409)
+    reply(res,200,{stopped:true})
+    close()
+    return
+   }
+   if(route.startsWith('relay/')){
+    const result=devices().action(route.slice(6),body)
+    return reply(res,200,{result,state:engine.getState()})
+   }
    if(route==='probe')await check()
    const result=route==='probe'?null:engine.action(route,body)
    return reply(res,200,{result:result??null,state:engine.getState()})
@@ -101,13 +183,13 @@ export async function serve({port=portNumber,folder=join(root,'local'),dir=join(
  origin='http://127.0.0.1:'+server.address().port
  try{
   store=openStore(join(folder,'island.sqlite'))
-  engine=createEngine({store,library,model,providers:channels})
+  engine=createEngine({store,library,model,providers:channels,benchmarks:readJSON(join(root,'src/eval/report.json'),{}).cases||[]})
   await check()
  }catch(e){server.close();throw e}
- let closing=false
  function close(){
   if(closing)return
-  closing=true;engine.shutdown();server.close();server.closeIdleConnections();store.close()
+  closing=true;for(const r of readings)r.abort()
+  visits.close();relay?.close();engine.shutdown();server.close();server.closeIdleConnections();store.close()
  }
  return {origin,key,close,store,engine}
 }

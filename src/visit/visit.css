@@ -1,0 +1,28 @@
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;overflow:hidden;background:#176a78;color:#153d34;font:16px/1.52 ui-rounded,'PingFang SC',sans-serif}
+canvas,main{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+header,footer,.island{display:flex;align-items:center;gap:12px}
+header,footer{position:absolute;left:max(18px,env(safe-area-inset-left));right:max(18px,env(safe-area-inset-right));pointer-events:none}
+header{top:max(18px,env(safe-area-inset-top))}
+footer{bottom:max(18px,env(safe-area-inset-bottom));justify-content:space-between;align-items:flex-end}
+button,.island,#timer,.guide,section{border:0;border-radius:40px;padding:11px 17px;background:#fff9ec;box-shadow:0 5px 16px #14312124}
+button{font:inherit;color:inherit;font-weight:680;cursor:pointer;pointer-events:auto}
+button:focus-visible{outline:3px solid #eb8834;outline-offset:3px}
+.island{padding:8px 16px 8px 8px}.island img{width:36px;height:auto}
+#timer{margin-left:auto;font-size:13px;font-variant-numeric:tabular-nums}
+nav button{position:absolute;transform:translate(-50%,-100%);font-size:14px;background:#fff7d6;color:#214337;white-space:nowrap}
+nav button[aria-pressed=true],#time{background:#135540;color:white}
+.guide{border-radius:22px;max-width:min(535px,76%);padding:14px 21px}
+.guide p{font-size:14px;margin:5px 0 0}
+section{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(450px,86%);border-radius:24px;text-align:center;padding:24px}
+.flat nav{position:absolute;top:50%;width:100%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:10px}
+.flat nav button{position:static;transform:none}
+@media(max-width:600px){
+header,footer{left:10px;right:10px;gap:6px;font-size:13px}
+header{top:max(12px,env(safe-area-inset-top))}
+button,#timer{padding:10px 12px;font-size:12px}.island{padding:4px 11px 4px 5px;gap:6px}
+.island img{width:32px}
+nav button{font-size:12px;padding:7px 10px}.guide{padding:10px 13px;max-width:73%}.guide p{margin:3px 0 0;font-size:12px}#time{white-space:nowrap}
+}
+@media(max-height:520px){.guide{padding:5px 13px;max-width:75%}.guide b{display:none}.guide p{font-size:12px;margin:0}.flat nav{flex-direction:row;justify-content:center}}

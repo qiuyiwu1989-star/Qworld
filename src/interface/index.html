@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fbf2dc">
+<title>懿世界 · 风铃岛</title>
+<link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div id="main">
+<main id="view" aria-label="风铃岛">
+<img id="fallback" src="/fallback.webp" alt="风铃岛全景" hidden>
+<canvas id="scene" aria-label="点地面走动，拖动旋转，用方向键或 WASD 移动，靠近后按 E 拜访"></canvas>
+<div id="labels"></div>
+<header>
+<button id="identity" aria-label="查看岛屿和房间"><img src="/favicon.svg" width="48" height="48" alt=""><span><strong>懿世界</strong><small id="location">风铃岛</small></span></button>
+<div id="hud">
+<button id="climate" title="时间与天气"><span data-icon="sun"></span><span id="time">时间</span></button>
+<button id="news" data-icon="mail" aria-label="收件箱"></button>
+<button id="settings" data-icon="settings" aria-label="设置"></button>
+</div>
+</header>
+<div id="camera">
+<button data-icon="mode" id="mode" aria-label="视角"></button>
+<button data-icon="plus" id="zoomIn" aria-label="放大"></button>
+<button data-icon="minus" id="zoomOut" aria-label="缩小"></button>
+<button data-icon="center" id="reset" aria-label="镜头回正"></button>
+</div>
+<button id="leave" hidden>出门</button>
+<button id="flat" hidden>平面模式 · 房间导航</button>
+<div id="interaction" hidden></div>
+<nav id="dock" aria-label="岛上工作">
+<button id="people"><span data-icon="people"></span>岛民</button>
+<button id="tasks"><span data-icon="paper"></span>委托</button>
+<button id="compose"><span data-icon="pen"></span>发起</button>
+<button id="library"><span data-icon="book"></span>书架</button>
+<button id="home"><span data-icon="home"></span>回家</button>
+<button id="more"><span data-icon="bag"></span>手帐</button>
+</nav>
+<button id="tips" aria-label="怎么玩"><span data-icon="help"></span><span>点地面走动，点名字拜访</span></button>
+</main>
+<aside id="panel" aria-label="手帐" hidden>
+<div id="panelHeader"><button id="back" aria-label="返回" data-icon="back"></button><h1 id="title" tabindex="-1"></h1><button id="close" aria-label="关闭" data-icon="close"></button></div>
+<button id="updates" hidden>有新进展 · 刷新手帐</button>
+<div id="sheet"></div>
+</aside>
+</div>
+<div id="fault" role="alert" hidden></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<div id="start"><img src="/favicon.svg" width="80" height="80" alt=""><strong>正在靠岸</strong><small>载入风铃岛与本机手帐</small></div>
+<script type="module" src="/app.js"></script>
+</body></html>

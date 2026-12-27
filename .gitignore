@@ -5,3 +5,7 @@ local/
 .DS_Store
 .env*
 test-results/
+*.app/
+*.iconset/
+进入懿世界.html
+预览/

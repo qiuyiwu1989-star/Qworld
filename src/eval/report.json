@@ -1,0 +1,554 @@
+{
+  "schemaVersion": 1,
+  "title": "小岛验收题库",
+  "baseline": "b8f7d22",
+  "current": "工作区 e67756c573",
+  "scope": "固定合成材料，逐题运行本机工具和内存委托。两版共用当前书架，比较检索调用逻辑。只有本版可测的题目单列，不计入两版得分。",
+  "approval": "本轮拟定的合成题，待本人确认。",
+  "rerun": "node src/eval/run.mjs",
+  "refresh": "node src/eval/run.mjs --write",
+  "summary": {
+    "total": 24,
+    "comparable": 23,
+    "baselinePassed": 18,
+    "currentPassed": 23,
+    "improved": 5,
+    "regressed": 0,
+    "stable": 18,
+    "failed": 0,
+    "notComparable": 1,
+    "currentOnlyPassed": 1
+  },
+  "groups": [
+    {
+      "id": "search",
+      "title": "检索",
+      "total": 5,
+      "comparable": 4,
+      "baselinePassed": 4,
+      "currentPassed": 4,
+      "improved": 0,
+      "regressed": 0,
+      "stable": 4,
+      "failed": 0,
+      "notComparable": 1,
+      "currentOnlyPassed": 1
+    },
+    {
+      "id": "attribution",
+      "title": "归因",
+      "total": 6,
+      "comparable": 6,
+      "baselinePassed": 4,
+      "currentPassed": 6,
+      "improved": 2,
+      "regressed": 0,
+      "stable": 4,
+      "failed": 0,
+      "notComparable": 0,
+      "currentOnlyPassed": 0
+    },
+    {
+      "id": "revision",
+      "title": "返工",
+      "total": 4,
+      "comparable": 4,
+      "baselinePassed": 4,
+      "currentPassed": 4,
+      "improved": 0,
+      "regressed": 0,
+      "stable": 4,
+      "failed": 0,
+      "notComparable": 0,
+      "currentOnlyPassed": 0
+    },
+    {
+      "id": "tools",
+      "title": "工具",
+      "total": 9,
+      "comparable": 9,
+      "baselinePassed": 6,
+      "currentPassed": 9,
+      "improved": 3,
+      "regressed": 0,
+      "stable": 6,
+      "failed": 0,
+      "notComparable": 0,
+      "currentOnlyPassed": 0
+    }
+  ],
+  "cases": [
+    {
+      "id": "R01",
+      "group": "search",
+      "question": "同一个词出现在标题和正文时，首条资料是哪一张？",
+      "input": "潮位簿",
+      "expected": "tide 排在 watch 之前，两张卡均可回查。",
+      "method": "collect · 同一书架",
+      "baseline": {
+        "status": "pass",
+        "evidence": "返回 tide → watch，可核对 2 条"
+      },
+      "current": {
+        "status": "pass",
+        "evidence": "返回 tide → watch，可核对 2 条"
+      },
+      "change": "stable",
+      "conclusion": "两版都通过。",
+      "replay": "node src/eval/run.mjs --case R01"
+    },
+    {
+      "id": "R02",
+      "group": "search",
+      "question": "手选两张资料，检索会改变次序吗？",
+      "input": "关键词为潮位簿，依次指定 pier、watch。",
+      "expected": "只返回 pier、watch，保持选择次序。",
+      "method": "collect · 指定资料",
+      "baseline": {
+        "status": "pass",
+        "evidence": "返回 pier → watch"
+      },
+      "current": {
+        "status": "pass",
+        "evidence": "返回 pier → watch"
+      },
+      "change": "stable",
+      "conclusion": "两版都通过。",
+      "replay": "node src/eval/run.mjs --case R02"
+    },
+    {
+      "id": "R03",
+      "group": "search",
+      "question": "修改意见没有命中时，还能找回原题材料吗？",
+      "input": "潮位簿，附加意见 zephyrnohit。",
+      "expected": "空结果时退回原题检索。",
+      "method": "collect · 意见回退",
+      "baseline": {
+        "status": "pass",
+        "evidence": "返回 tide → watch"
+      },
+      "current": {
+        "status": "pass",
+        "evidence": "返回 tide → watch"
+      },
+      "change": "stable",
+      "conclusion": "两版都通过。",
+      "replay": "node src/eval/run.mjs --case R03"
+    },
+    {
+      "id": "R04",
+      "group": "search",
+      "question": "找不到资料时，会凭空交稿吗？",
+      "input": "月球熔岩管",
+      "expected": "停在需处理，保留空正文、空来源和原因。",
+      "method": "createEngine · 内存委托",
+      "baseline": {
+        "status": "pass",
+        "evidence": "需处理，正文 0 字，来源 0 条，有原因 ✓"
+      },
+      "current": {
+        "status": "pass",
+        "evidence": "需处理，正文 0 字，来源 0 条，有原因 ✓"
+      },
+      "change": "stable",
+      "conclusion": "两版都通过。",
+      "replay": "node src/eval/run.mjs --case R04"
+    },
+    {
+      "id": "R05",
+      "group": "search",
+      "question": "原生书架能把全角编号与半角标题对应起来吗？",
+      "input": "ＤＯＣＫ ７",
+      "expected": "命中标题 DOCK-7，列表不携带整篇正文。",
+      "method": "createLibrary.search · 原生书架",
+      "baseline": {
+        "status": "unavailable",
+        "evidence": "该提交没有 src/library/index.js，无法独立测试原生检索。"
+      },
+      "current": {
+        "status": "pass",
+        "evidence": "返回 pier，列表含正文 ×"
+      },
+      "change": "unavailable",
+      "conclusion": "上版缺少对应模块，只展示本版实测结果。",
+      "replay": "node src/eval/run.mjs --case R05"
+    },
+    {
+      "id": "A01",
+      "group": "attribution",
+      "question": "一个出处配两个脚注，能识别多出的编号吗？",
+      "input": "仅有 tide，正文为“查阅 [1] 与 [9]”。",
+      "expected": "指出 [9] 无对应来源。",
+      "method": "verifyEvidence · 引用编号",
+      "baseline": {
+        "status": "pass",
+        "evidence": "问题 1 项，定位 [9] ✓"
+      },
+      "current": {
+        "status": "pass",
+        "evidence": "问题 1 项，定位 [9] ✓"
+      },
+      "change": "stable",
+      "conclusion": "两版都通过。",
+      "replay": "node src/eval/run.mjs --case A01"
+    },
+    {
+      "id": "A02",
+      "group": "attribution",
+      "question": "地址或摘录被替换，还会通过核验吗？",
+      "input": "将 tide 的摘录改为“潮位恒定”，另一次将地址改成 pier。",
+      "expected": "原件通过，改写摘录与错链均被识别。",
+      "method": "verifyEvidence · 来源一致性",
+      "baseline": {
+        "status": "pass",
+        "evidence": "原件、改写、错链分别为 通过、拒绝、拒绝"
+      },
+      "current": {
+        "status": "pass",
+        "evidence": "原件、改写、错链分别为 通过、拒绝、拒绝"
+      },
+      "change": "stable",
+      "conclusion": "两版都通过。",
+      "replay": "node src/eval/run.mjs --case A02"
+    },
+    {
+      "id": "A03",
+      "group": "attribution",
+      "question": "同一张卡重复引用，是否被当作两份证据？",
+      "input": "两条出处均指向 watch。",
+      "expected": "识别重复来源。",
+      "method": "verifyEvidence · 去重",
+      "baseline": {
+        "status": "pass",
+        "evidence": "识别重复 ✓"
+      },
+      "current": {
+        "status": "pass",
+        "evidence": "识别重复 ✓"
+      },
+      "change": "stable",
+      "conclusion": "两版都通过。",
+      "replay": "node src/eval/run.mjs --case A03"
+    },
+    {
+      "id": "A04",
+      "group": "attribution",
+      "question": "本机整理的原话带方括号编号，能否正常采纳？",
+      "input": "[42] 决定保留木桥",
+      "expected": "逐字保留编号，引用警告为零，可以采纳。",
+      "method": "createEngine · 内存委托",
+      "baseline": {
+        "status": "fail",
+        "evidence": "保留原话 ✓，引用警告 1 条，最终状态 待验收"
+      },
+      "current": {
+        "status": "pass",
+        "evidence": "保留原话 ✓，引用警告 0 条，最终状态 已采纳"
+      },
+      "change": "improved",
+      "conclusion": "上版未通过，本版通过。",
+      "replay": "node src/eval/run.mjs --case A04"
+    },
+    {
+      "id": "A05",
+      "group": "attribution",
+      "question": "交稿后原始资料下架，采纳时还会复查吗？",
+      "input": "指定 tide，交稿后从内存书架移除，再点采纳。",
+      "expected": "拒绝采纳并留在待验收，允许用户退回修改。",
+      "method": "createEngine · 内存委托",
+      "baseline": {
+        "status": "fail",
+        "evidence": "采纳后状态 已采纳，能退回修改 ×"
+      },
+      "current": {
+        "status": "pass",
+        "evidence": "采纳后状态 待验收，能退回修改 ✓"
+      },
+      "change": "improved",
+      "conclusion": "上版未通过，本版通过。",
+      "replay": "node src/eval/run.mjs --case A05"
+    },
+    {
+      "id": "A06",
+      "group": "attribution",
+      "question": "能区分本机执行与岗位复查吗？",
+      "input": "按行比较旧清单“木桥”和新清单“木桥、浮标”。",
+      "expected": "执行与复查分别署名，两步均标记为本机，外部调用为零。",
+      "method": "createEngine · 内存委托",
+      "baseline": {
+        "status": "pass",
+        "evidence": "岗位顺序一致 ✓，本机步骤 2 个，外部调用 0 次"
+      },
+      "current": {
+        "status": "pass",
+        "evidence": "岗位顺序一致 ✓，本机步骤 2 个，外部调用 0 次"
+      },
+      "change": "stable",
+      "conclusion": "两版都通过。",
+      "replay": "node src/eval/run.mjs --case A06"
+    },
+    {
+      "id": "W01",
+      "group": "revision",
+      "question": "退回后改正文，能同时保留首稿与修改意见吗？",
+      "input": "首稿“决定造船”，要求“改用木桥”，二稿“决定造桥”。",
+      "expected": "两版均可回看，二稿带回意见，首稿内容不变。",
+      "method": "createEngine · 内存委托",
+      "baseline": {
+        "status": "pass",
+        "evidence": "2 稿，保留首稿 ✓，带回意见 ✓，二稿已改 ✓"
+      },
+      "current": {
+        "status": "pass",
+        "evidence": "2 稿，保留首稿 ✓，带回意见 ✓，二稿已改 ✓"
+      },
+      "change": "stable",
+      "conclusion": "两版都通过。",
+      "replay": "node src/eval/run.mjs --case W01"
+    },
+    {
+      "id": "W02",
+      "group": "revision",
+      "question": "有新稿后，旧页确认和重复确认能否被拦住？",
+      "input": "先退回第一稿，第二稿交回后依次采纳第 1、2、2 稿。",
+      "expected": "只有第一次采纳第 2 稿成功。",
+      "method": "createEngine · 内存委托",
+      "baseline": {
+        "status": "pass",
+        "evidence": "三个操作依次为 拒绝 409、成功、拒绝 409"
+      },
+      "current": {
+        "status": "pass",
+        "evidence": "三个操作依次为 拒绝 409、成功、拒绝 409"
+      },
+      "change": "stable",
+      "conclusion": "两版都通过。",
+      "replay": "node src/eval/run.mjs --case W02"
+    },
+    {
+      "id": "W03",
+      "group": "revision",
+      "question": "退回未说明原因，已采纳后又需要改，分别怎么处理？",
+      "input": "不填意见退回，随后采纳，再以“补上潮位”为由撤回。",
+      "expected": "拒绝无理由退回，撤回后进入待修改，保留上次采纳意见。",
+      "method": "createEngine · 内存委托",
+      "baseline": {
+        "status": "pass",
+        "evidence": "空意见被拒 ✓，最终状态 待修改，保留采纳意见 ✓"
+      },
+      "current": {
+        "status": "pass",
+        "evidence": "空意见被拒 ✓，最终状态 待修改，保留采纳意见 ✓"
+      },
+      "change": "stable",
+      "conclusion": "两版都通过。",
+      "replay": "node src/eval/run.mjs --case W03"
+    },
+    {
+      "id": "W04",
+      "group": "revision",
+      "question": "资料不足的任务补充明确出处后能重新交稿吗？",
+      "input": "用“月球熔岩管”触发缺资料，再指定 pier 重交。",
+      "expected": "原稿保持需处理，新稿带指定出处交付。",
+      "method": "createEngine · 内存委托",
+      "baseline": {
+        "status": "pass",
+        "evidence": "稿件状态 需处理 → 待验收，二稿来源 pier"
+      },
+      "current": {
+        "status": "pass",
+        "evidence": "稿件状态 需处理 → 待验收，二稿来源 pier"
+      },
+      "change": "stable",
+      "conclusion": "两版都通过。",
+      "replay": "node src/eval/run.mjs --case W04"
+    },
+    {
+      "id": "T01",
+      "group": "tools",
+      "question": "能区分新增、移除和重复行吗？",
+      "input": "木桥\n渡船\n木桥\n---\n木桥\n浮标",
+      "expected": "新增浮标，移除渡船，旧版木桥重复。",
+      "method": "runSkill · versions",
+      "baseline": {
+        "status": "pass",
+        "evidence": "新增浮标✓  移除渡船✓  旧版木桥重复✓"
+      },
+      "current": {
+        "status": "pass",
+        "evidence": "新增浮标✓  移除渡船✓  旧版木桥重复✓"
+      },
+      "change": "stable",
+      "conclusion": "两版都通过。",
+      "replay": "node src/eval/run.mjs --case T01"
+    },
+    {
+      "id": "T02",
+      "group": "tools",
+      "question": "能分别指出缺字段、空值和重复编号吗？",
+      "input": "[{\"id\":1,\"name\":\"桥\"},{\"id\":\"1\",\"name\":\" \"},{\"id\":2}]",
+      "expected": "指出第 2 项空值和重复编号，第 3 项缺字段。",
+      "method": "runSkill · check",
+      "baseline": {
+        "status": "pass",
+        "evidence": "第 2 项空值✓  第 2 项重复✓  第 3 项缺字段✓"
+      },
+      "current": {
+        "status": "pass",
+        "evidence": "第 2 项空值✓  第 2 项重复✓  第 3 项缺字段✓"
+      },
+      "change": "stable",
+      "conclusion": "两版都通过。",
+      "replay": "node src/eval/run.mjs --case T02"
+    },
+    {
+      "id": "T03",
+      "group": "tools",
+      "question": "同时出现疑问与待办线索时，能保留原句和行号吗？",
+      "input": "决定造船\n明天谁负责？\n周五跟进",
+      "expected": "按第 1 行决定、第 2 行疑问、第 3 行待办分类。",
+      "method": "runSkill · notes",
+      "baseline": {
+        "status": "pass",
+        "evidence": "决定✓  疑问✓  待办✓"
+      },
+      "current": {
+        "status": "pass",
+        "evidence": "决定✓  疑问✓  待办✓"
+      },
+      "change": "stable",
+      "conclusion": "两版都通过。",
+      "replay": "node src/eval/run.mjs --case T03"
+    },
+    {
+      "id": "T04",
+      "group": "tools",
+      "question": "一句需求只写首次使用、入口和结果，能发现哪些缺口？",
+      "input": "新手点击木桥看到地图。",
+      "expected": "识别 3 个线索，追问异常恢复和验收凭据。",
+      "method": "runSkill · brief",
+      "baseline": {
+        "status": "pass",
+        "evidence": "命中 3 项✓  异常恢复✓  验收凭据✓"
+      },
+      "current": {
+        "status": "pass",
+        "evidence": "命中 3 项✓  异常恢复✓  验收凭据✓"
+      },
+      "change": "stable",
+      "conclusion": "两版都通过。",
+      "replay": "node src/eval/run.mjs --case T04"
+    },
+    {
+      "id": "T05",
+      "group": "tools",
+      "question": "能找出重复的强断言和已有反例吗？",
+      "input": "总是顺风\n总是顺风\n例外有逆风",
+      "expected": "两行强断言，一条重复，一条例外。",
+      "method": "runSkill · test",
+      "baseline": {
+        "status": "pass",
+        "evidence": "强断言✓  重复✓  例外✓"
+      },
+      "current": {
+        "status": "pass",
+        "evidence": "强断言✓  重复✓  例外✓"
+      },
+      "change": "stable",
+      "conclusion": "两版都通过。",
+      "replay": "node src/eval/run.mjs --case T05"
+    },
+    {
+      "id": "T06",
+      "group": "tools",
+      "question": "无效输入会被明确拒绝吗？",
+      "input": "单边清单“木桥”和不完整 JSON “[1,”。",
+      "expected": "两项返回输入错误，均不生成报告。",
+      "method": "compare / checkData",
+      "baseline": {
+        "status": "pass",
+        "evidence": "两项输入错误码 400、400"
+      },
+      "current": {
+        "status": "pass",
+        "evidence": "两项输入错误码 400、400"
+      },
+      "change": "stable",
+      "conclusion": "两版都通过。",
+      "replay": "node src/eval/run.mjs --case T06"
+    },
+    {
+      "id": "T07",
+      "group": "tools",
+      "question": "整理笔记时误附书架材料，能在派发前拦住吗？",
+      "input": "输入“明天登船”，另附 tide。",
+      "expected": "拒绝无关书架来源，队列为空。",
+      "method": "createEngine · 内存委托",
+      "baseline": {
+        "status": "fail",
+        "evidence": "派发前被拒 ×，入队 1 单"
+      },
+      "current": {
+        "status": "pass",
+        "evidence": "派发前被拒 ✓，入队 0 单"
+      },
+      "change": "improved",
+      "conclusion": "上版未通过，本版通过。",
+      "replay": "node src/eval/run.mjs --case T07"
+    },
+    {
+      "id": "T08",
+      "group": "tools",
+      "question": "本机笔记工具会接收额外的记忆吗？",
+      "input": "写入合成记忆“北风”，再把它附给笔记“明天登船”。",
+      "expected": "拒绝附带的记忆，队列为空。",
+      "method": "createEngine · 内存委托",
+      "baseline": {
+        "status": "fail",
+        "evidence": "派发前被拒 ×，入队 1 单"
+      },
+      "current": {
+        "status": "pass",
+        "evidence": "派发前被拒 ✓，入队 0 单"
+      },
+      "change": "improved",
+      "conclusion": "上版未通过，本版通过。",
+      "replay": "node src/eval/run.mjs --case T08"
+    },
+    {
+      "id": "T09",
+      "group": "tools",
+      "question": "长笔记展开行号后，最后一句是否还在？",
+      "input": "重复 5000 行“决定”，末行写“决定保留尾灯”。",
+      "expected": "完整保留第 5001 行，交稿长度等于工具原始输出。",
+      "method": "createEngine · 内存委托",
+      "baseline": {
+        "status": "fail",
+        "evidence": "工具输出 68983 字符，交付 48000 字符，保留末行 ×"
+      },
+      "current": {
+        "status": "pass",
+        "evidence": "工具输出 68983 字符，交付 68983 字符，保留末行 ✓"
+      },
+      "change": "improved",
+      "conclusion": "上版未通过，本版通过。",
+      "replay": "node src/eval/run.mjs --case T09"
+    }
+  ],
+  "provenance": {
+    "commit": "b8f7d226275cac5b26ae2c75176cde0139523aa5",
+    "files": [
+      "src/runtime/work.js",
+      "src/runtime/engine.js",
+      "src/runtime/store.js",
+      "src/shared/catalog.js",
+      "src/runtime/roster.js"
+    ],
+    "baselineHash": "cb403fd9ab5a55d749872cce1cf3b959ed055ddb2fe846cdb513a38e20b69094",
+    "currentHash": "e67756c57395cbe5162c61d5223a77d7a468a60cc37c0be3383e6f5c854f9351",
+    "sharedShelf": "src/library/index.js",
+    "shelfHash": "0612f98ff7f5629767bb1835d59de84a0687024218ac752a53c1516700d8b3a1",
+    "suiteHash": "288422051b713a2cb8e8b3f43abc56a903ae2fc9e249b14f855e1e0c8c40c721"
+  },
+  "limits": "未接触个人记录、生产系统或外部模型。通过率仅描述这些固定输入，不能推算真实委托表现或模型能力。"
+}

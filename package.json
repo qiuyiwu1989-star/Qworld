@@ -6,8 +6,11 @@
     "plan": "node scripts/roadmap.mjs",
     "build": "node scripts/build.mjs",
     "start": "node server.mjs",
-    "test": "node --test tests/*.test.mjs",
-    "smoke": "node tests/walk.mjs"
+    "test": "node scripts/verify.mjs --unit",
+    "smoke": "node scripts/verify.mjs --smoke",
+    "shelf": "node src/library/build.mjs && node src/library/build-links.mjs",
+    "app": "node scripts/mac-app.mjs",
+    "verify": "node scripts/verify.mjs"
   },
   "dependencies": {
     "three": "0.188.0"

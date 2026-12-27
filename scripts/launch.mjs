@@ -1,0 +1,67 @@
+// Starts one local instance on demand. No login item, timer or separate installer.
+import {fileURLToPath} from 'node:url'
+import {join} from 'node:path'
+import {spawn,execFileSync} from 'node:child_process'
+import {existsSync,openSync,closeSync,chmodSync} from 'node:fs'
+import {setTimeout as delay} from 'node:timers/promises'
+import {portNumber,installKey} from '../server.mjs'
+
+process.umask(0o077)
+const root=fileURLToPath(new URL('..',import.meta.url))
+process.chdir(root)
+const dir=join(root,'local'),key=installKey(dir),origin='http://127.0.0.1:'+portNumber
+async function ping(){
+ let r
+ try{r=await fetch(origin+'/ping',{signal:AbortSignal.timeout(2500),redirect:'error'})}
+ catch(e){
+  if(e.cause?.code==='ECONNREFUSED')return false
+  throw Error('本机端口暂时不能响应，未连接其他服务。请稍后再试。')
+ }
+ const info=await r.json().catch(()=>({}))
+ if(!r.ok||info.app!=='YiVerse'||info.version!==1)throw Error('本机端口已被其他程序占用，没有停止该程序。')
+ return true
+}
+async function api(route,body){
+ const r=await fetch(origin+'/api/'+route,{method:body?'POST':'GET',redirect:'error',signal:AbortSignal.timeout(6500),
+  headers:{'x-isle-key':key,origin,'content-type':'application/json'},body:body?JSON.stringify(body):undefined})
+ const data=await r.json().catch(()=>({}))
+ if(!r.ok)throw Error(r.status===401?'端口上是另一份懿世界，请在对应文件夹中打开。':data.error||'请在本机重新启动懿世界。')
+ return data
+}
+async function boot(){
+ if(!existsSync('dist/app.js')||!existsSync('dist/index.html'))throw Error('前端尚未构建。请在项目目录执行 npm run build。')
+ if(!await ping()){
+  const file=join(dir,'service.log')
+  const fd=openSync(file,'a',0o600)
+  const child=spawn(process.execPath,['server.mjs'],{cwd:root,stdio:['ignore',fd,fd],detached:true,env:{PATH:process.env.PATH,HOME:process.env.HOME,USER:process.env.USER,LANG:'zh_CN.UTF-8',TMPDIR:process.env.TMPDIR,TERM:'dumb'}})
+  child.on('error',()=>{});child.unref();closeSync(fd)
+  let ok=false
+  for(let attempt=0;attempt<60;attempt++){
+   await delay(190)
+   if(await ping()){ok=true;break}
+   if(child.exitCode!==null)break
+  }
+  if(!ok)throw Error('启动失败。请查看懿世界文件夹中的 local/service.log。')
+ }
+ await api('revision')
+}
+async function main(){
+ const mode=process.argv[2]
+ if(mode==='--stop'){
+  if(!await ping()){console.log('懿世界已经关闭。');return}
+  await api('stop',{});console.log('已停止本机服务，手帐保存在原位置。');return
+ }
+ if(mode==='--status'){
+  if(!await ping()){console.log('懿世界尚未启动。');return}
+  const r=await api('revision');console.log('本机服务已启动。'+(r.queueFault||''));return
+ }
+ await boot()
+ if(mode!=='--no-open'){
+  const {ticket}=await api('launch',{})
+  if(!/^[0-9a-f]{48}$/.test(ticket))throw Error('无法生成临时入口，请重启懿世界。')
+  try{execFileSync('/usr/bin/open',[origin+'/#join='+ticket],{stdio:'ignore',timeout:12000})}
+  catch{throw Error('请设置本机默认浏览器，再双击“启动懿世界.command”。')}
+ }
+ console.log('懿世界已就绪。可以关闭这个窗口。')
+}
+main().catch(e=>{console.error(e.message.startsWith('fetch failed')?'无法连接本机服务，请稍后再次打开。':e.message);process.exitCode=1})
