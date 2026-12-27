@@ -62,7 +62,9 @@ function data(next){
  audioChanged(next.settings)
  if(state.queueFault){$('fault').hidden=false;$('fault').textContent=state.queueFault}
  else $('fault').hidden=true
+ const before=world?.party?.join()
  world?.config(state)
+ if(before!==world?.party?.join())interaction()
  const news=messages(state).length
  if(news)$('news').dataset.count=news>99?'99+':news
  else delete $('news').dataset.count
@@ -125,14 +127,15 @@ function interaction(){
  const n=$('interaction')
  n.replaceChildren();n.hidden=true
  if(room||flat||current)return
- if(near>=0)n.append(btn('和 '+roster[near].name+' 聊聊',()=>visit(near),'','chat'))
- else if(world?.companion>=0)n.append(btn('去栈桥看海',()=>world.sail(),'','boat'))
- else if(world?.party.length)n.append(btn('开始圆桌',()=>{
-  const residents=world.party.map(i=>roster[i].id)
-  const saved=state.settings.team.filter(id=>roster.some(r=>r.id===id))
-  const same=saved.length===residents.length&&saved.every(id=>residents.includes(id))
-  open('meet',{team:same?[...state.settings.team]:residents})
+ const party=(world?.party||[]).map(k=>Number.isInteger(k)?roster[k]?.id:state.guests.find(g=>g.id===k&&g.status==='active')?.id).filter(Boolean)
+ if(party.length>=2)n.append(btn('开始圆桌',()=>{
+  const saved=state.settings.team
+  const same=saved.length===party.length&&saved.every(id=>party.includes(id))
+  open('meet',{team:same?[...saved]:party})
  },'','people'))
+ else if(party.length===1)n.append(btn('查看伙伴',()=>first('resident',{id:party[0]}),'','people'))
+ else if(near>=0)n.append(btn('和 '+roster[near].name+' 聊聊',()=>visit(near),'','chat'))
+ else if(world?.companion>=0)n.append(btn('去栈桥看海',()=>world.sail(),'','boat'))
  n.hidden=!n.childElementCount
 }
 function visit(i){
@@ -183,7 +186,10 @@ function event(type,value){
  if(type==='room')setLocation(value)
  if(type==='action'){
   const id=world?.agendaId
-  if(value.startsWith('guest-seat-')){
+  if(value.startsWith('plaza-guest-')){
+   const guestId=value.slice('plaza-guest-'.length)
+   if(!room&&world?.party.includes(guestId)&&state.guests.some(g=>g.id===guestId&&g.status==='active'))first('resident',{id:guestId})
+  }else if(value.startsWith('guest-seat-')){
    const guestId=value.slice('guest-seat-'.length)
    const team=agendaOf(state,id)?.team||state.settings.team
    if(team.includes(guestId)&&state.guests.some(g=>g.id===guestId))first('seat',{id:guestId,job:id})

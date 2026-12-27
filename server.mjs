@@ -139,6 +139,11 @@ export async function serve({port=portNumber,folder=join(root,'local'),dir=join(
    must(req.method==='POST'&&req.headers.origin===origin,'仅允许同源提交',403)
    const body=await parse(req,['inspect','restore'].includes(route)?50*1024*1024:190000)
    must(!closing,'服务正在关闭',503)
+   if(route==='shelf-probe'){
+    must(!Object.keys(body).length&&!params.size,'书架自检只接受固定试题')
+    const {probeShelf}=await import('./src/library/probe.mjs')
+    return reply(res,200,await probeShelf())
+   }
    if(route==='recheck')return reply(res,200,await recheck(body,()=>store.state.pickedCases||[]))
    if(route==='launch'){
     const at=Date.now()

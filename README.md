@@ -63,13 +63,16 @@ npm run build
 npm test
 npm run smoke
 npm run verify
+# 确认变更并提交后运行
+npm run reproduce
 ```
 
 - **npm test** 先构建并比对报告，再跑 tests 下所有 .test.mjs 文件。包括隔离浏览器评审、只读书架工具、设备签收和合成任务。存在跳过项会判失败。
 - **npm run smoke** 在两个浏览器跑基础流程，使用临时目录、合成账号和模拟模型。
 - **npm run verify** 串行跑完整本机测试与浏览器场景。结果在 local/verification.json 和 local/verification.log。需要外部浏览器时可指定 CHROMIUM_PATH 和 PLAYWRIGHT_BROWSERS_PATH。WebKit 和 Chromium 的软件渲染耗时不同，同时运行高负载三维任务可能影响时限。
+- **npm run reproduce** 在临时目录克隆本机 Git 最新提交，按 npm 缓存离线恢复依赖。对照前端、设备包文件内容、两份计划、公开书架、作品索引及新旧版本试题。要求工作树干净，临时目录用完即移除。不会启动应用或复制手帐。
 - **npm run plan** 从 src/plan 重建交互网页、Markdown 和应用读取的数据。检查 64 个固定编号、前置依赖及环路。
-- **node scripts/still.mjs** 从无私人数据的空岛渲染平面模式封面。**node scripts/gallery.mjs** 只复制已复核的 12 张隔离场景截图。截图、图鉴和浏览器属于本机交付附件，不随源码仓库复制。
+- **node scripts/still.mjs** 从无私人数据的空岛渲染平面模式封面。**node scripts/gallery.mjs** 只复制已复核的 13 张隔离场景截图。截图、图鉴和浏览器属于本机交付附件，不随源码仓库复制。
 
 ## 项目结构
 

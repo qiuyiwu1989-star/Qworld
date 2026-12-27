@@ -32,8 +32,36 @@ async function library(c,a){
  }
  c.render('红枫书屋',note(items.length+' 条本机资料 · '+items.filter(r=>r.text||r.kind==='书章').length+' 章支持正文检索'),q,
  row(tab('全部',!a.kind,()=>{a.kind='';a.limit=12;c.repaint()}),...kinds.map(k=>tab(k,k===a.kind,()=>{a.kind=k;a.limit=12;c.repaint()}))),
- row(tab('我的收藏 '+s.settings.pins.length,a.pins===true,()=>{a.pins=!a.pins;c.repaint()}),link('知识路径',()=>c.open('trails')),link('进书屋逛逛',()=>c.roomOpen('library'))),out)
+ row(tab('我的收藏 '+s.settings.pins.length,a.pins===true,()=>{a.pins=!a.pins;c.repaint()}),link('知识路径',()=>c.open('trails')),link('进书屋逛逛',()=>c.roomOpen('library')),link('只读接入',()=>c.open('shelfTool'))),out)
  await find()
+}
+function shelfTool(c,a){
+ const r=a.proof
+ async function check(){
+  if(a.pending)return
+  a.proof=null;a.checked=null;a.issue='';a.pending=true;c.repaint()
+  try{
+   a.proof=await c.request('shelf-probe',{})
+   a.checked=Date.now()
+  }catch(e){a.issue=e.message}
+  finally{a.pending=false;if(c.visible())c.repaint()}
+ }
+ const cfg=r?JSON.stringify(r.config,null,2)+'\n':''
+ c.render('让其他工具查书',row(tag('只读'),tag('仅本机'),tag('MCP · stdio')),
+  p('给支持 MCP 的客户端提供公开书架。其他工具可查书章、演讲和产品的出处，不能通过它读取私人手帐、委托、设备或登录信息。'),
+  note('自检会在这台 Mac 上启动一次独立的书架进程，用固定题“自主提问”查一条书章。不会调用模型、联网或修改你的客户端。'),
+  a.issue&&wrap('callout',el('b','本次自检未通过'),note(a.issue)),
+  a.pending?note('正在等待本机书架答复…'):primary(r?'重新自检':'在本机自检',check,'book'),
+  r&&wrap('tinted',el('b','本机书架已答复'),note(r.tool+' · '+time(a.checked)),p(r.item.title),
+   note(r.mode==='related'?'拓展命中“'+r.item.matched+'”。原文不一定含有整句“'+r.query+'”。':'直接命中“'+r.query+'”'),
+   copy(r.item.excerpt),link('回到书章对照',()=>c.open('read',{id:r.item.id,q:r.item.matched||r.query,matched:r.item.matched||''}))),
+  r&&title('怎么接到自己的客户端'),
+  r&&p('如果客户端使用 mcpServers 格式，可把 yiverse-library 这一项加入原有配置，保留其他服务。按客户端说明重新打开，用同一道题核对出处。'),
+  r&&disclose('查看本机配置',copy(cfg),
+   note('配置里有这台 Mac 的文件路径，只供自己使用。请勿覆盖已有配置。下载不会改动现有设置。'),
+   btn('下载配置示例',()=>download('yiverse-library.json',cfg,'application/json'),'secondary','download')),
+  r&&note('自检只说明本机进程可以查书。外部客户端是否已接通需要单独核对。停止使用时，在客户端停用或删除对应项。'),
+  btn('浏览公开书架',()=>c.open('library')))
 }
 function highlight(text,query){
  if(!query||!text.includes(query))return copy(text)
@@ -200,4 +228,4 @@ function news(c,a){
   return line(e.label+' · '+short(v?.brief.title||j.title,34),time(e.at)+(s.read.includes(e.id)?'':'　未读'),async()=>{await c.post('read',{ids:[e.id]});c.open('detail',{id:e.ref,n:v?.n})})
  }),more(notices),link('回看每次交接',()=>c.open('timeline',{kind:'step'})))
 }
-export const knowledgeViews={library,read,memory,memoryForm,timeline,growth,news,diary:(c,a)=>{a.source??='我的家 · '+dayKey();memoryForm(c,a)}}
+export const knowledgeViews={library,shelfTool,read,memory,memoryForm,timeline,growth,news,diary:(c,a)=>{a.source??='我的家 · '+dayKey();memoryForm(c,a)}}

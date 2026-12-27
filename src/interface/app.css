@@ -121,6 +121,10 @@ details{border-block-end:1px solid var(--line);padding:10px 0}summary{font-size:
  #label .mark,#labels .mark{font-size:11px;min-height:24px;padding:3px 8px}
  #panel,#panel[data-page=resident]{max-height:100dvh}#leave{bottom:78px;left:12px;right:auto}
 }
+@media(max-height:590px) and (min-width:441px){
+ #interaction{bottom:74px}
+ #interaction button{font-size:13px;padding:5px 14px;min-height:34px}
+}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 #fault{position:fixed;top:0;left:0;width:100%;background:#8c321a;color:white;z-index:9;padding:10px 14px;text-align:center}

@@ -12,18 +12,24 @@ const stats=(s,items)=>items.reduce((r,t)=>{
 },{tried:0,pass:0,fix:0,later:0})
 const entries=[
  'help','channels','people','tasks','people','compose','map','map','decor','library','climate','backup',
- 'channels','people','relay','guests','soundPanel','people','news','settings','settings',
- 'compose','compose','tasks','network','exhibits','meet','tasks','exhibits','exhibits',
+ 'channels','people','relay','guests','soundPanel','people','news','chat','settings',
+ 'compose','compose','tasks','compose','comparisons','meet','tasks','tasks','exhibits',
  'library','library','library','trails','library','history','skills','projects','map','camera','climate','soundPanel','decor','help',
- 'memory','memory','memory','timeline','progress','growth',
- 'climate','settings','people','network','news','evaluations',
- 'timeline','backup','comparisons','library','exhibits','relay','voyage','progress'
+ 'memory','memory','memory','timeline','progress','progress',
+ 'climate','compose','people','network','news','evaluations',
+ 'settings','tasks','comparisons','shelfTool','tasks','relay','voyage','firstWeek'
 ]
 function destination(c,id){
  const key=entries[Number(id)-1]||'help'
  const filter={'31':'书章','32':'演讲','33':'幻灯','35':'产品'}
  if(key==='camera'&&c.flat())return c.open('map')
- if(id==='06')return c.open('compose',{title:'自主提问',skill:'research',provider:'local',demo:true})
+ if(id==='20')return c.open('chat',{id:'fande'})
+ if(['06','25','52'].includes(id))return c.open('compose',{title:'自主提问',skill:'research',provider:'local',demo:true})
+ if(id==='28')return c.open('tasks',{filter:'等我验收'})
+ if(id==='49')return c.open('progress',{mode:'events'})
+ if(id==='50')return c.open('progress',{mode:'roles'})
+ if(id==='54')return c.open('network',{mode:'handoffs'})
+ if(id==='58')return c.open('tasks',{filter:'需处理'})
  if(id==='23')return c.open('compose',{title:'设计一节课，让学员提出自己的问题'})
  return c.open(key,filter[id]?{kind:filter[id]}:{})
 }

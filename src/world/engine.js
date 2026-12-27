@@ -8,6 +8,7 @@ import {roster,rooms,palette,active,latest} from '../shared/catalog.js'
 import {bot} from './town-bot.js'
 import {traveller} from './traveller.js'
 import {navigation,distance,travel,turn,placeMarks} from './navigation.js'
+import {plazaGuests,plazaParty,meetingSpot} from './plaza.js'
 
 const {PI,sin,cos,hypot}=Math,vec=(...v)=>new T.Vector3(...v)
 const clamp=T.MathUtils.clamp,up=vec(0,1,0)
@@ -30,7 +31,7 @@ function tether(root,id,color){
  const line=add('path',{'data-for':id,fill:'none',stroke:'#3c302894','stroke-width':4,'stroke-linecap':'round'})
  const inner=add('path',{fill:'none',stroke:'#fffbea','stroke-width':2,'stroke-linecap':'round'})
  const dot=add('circle',{'data-for':id,fill:color,stroke:'#fffbea','stroke-width':1.3,r:2.4})
- return function draw(p){
+ function draw(p){
   const value=p?'':'none'
   for(const node of [line,inner,dot])node.style.display=value
   if(!p)return
@@ -44,6 +45,8 @@ function tether(root,id,color){
   line.setAttribute('d',d);inner.setAttribute('d',d)
   dot.setAttribute('cx',ex);dot.setAttribute('cy',ey)
  }
+ draw.dispose=()=>{line.remove();inner.remove();dot.remove()}
+ return draw
 }
 function shadow(obj){
  const material=new T.MeshBasicMaterial({color:0x332812,transparent:true,opacity:.25,depthWrite:false})
@@ -70,7 +73,7 @@ export function createWorld({canvas,labels,emit,snapshot}){
  const focus=center.clone(),h=hero.position
  const keys=new Set(),ray=new T.Raycaster(),plane=new T.Plane(up,0)
  let mode='island',previousMode='island',last=0,t=0,angle=0,view=0,lens=1,zoom=1,pitch=-.21,w=1,height=1,cam=ortho
- let buddy=-1,party=[],near=-1,room='',marks=[],panel=false,returning=false,direct=-1,drag=null,touch=new Map(),pinch=0,muted=false,options={},optKey='',previousClimate=''
+ let buddy=-1,party=[],near=-1,room='',marks=[],panel=false,returning=false,direct=null,drag=null,touch=new Map(),pinch=0,muted=false,options={},optKey='',previousClimate=''
  let steps=[],pending=null,stride=0,heroWalk=0,moveTime=0,heading={value:0},busy=[],work=[],handle,stopped=false,started=false
  const ring=new T.Mesh(new T.RingGeometry(.24,.34,36),new T.MeshBasicMaterial({color:0xfff6c5,side:T.DoubleSide}))
  ring.rotation.x=-PI/2;ring.visible=false;world.add(ring)
@@ -95,7 +98,19 @@ export function createWorld({canvas,labels,emit,snapshot}){
  for(const p of landmarks){p.b.style.overflow='hidden';p.line=tether(paths,p.id,'#18594b')}
  let visibleNames=[],pixelRatio=0
  const controls=[...document.querySelectorAll('#identity,#hud,#camera,#dock,#interaction,#tips,#leave')]
- const places=[...characters,...landmarks]
+ const plaza=plazaGuests({world,island,labels,paths,label,tether,shadow,select:selectGuest})
+ let people=characters,places=[...characters,...landmarks]
+ function selectGuest(id){
+  if(!stopped&&!room&&!panel&&plaza.visitors.some(g=>g.id===id))emit('action','plaza-guest-'+id)
+ }
+ function setParty(ids,refresh=false){
+  party=plazaParty(ids,snapshot,refresh)
+  if(!plaza.sync(party,snapshot))return
+  people=[...characters,...plaza.visitors]
+  places=[...people,...landmarks]
+  visibleNames=visibleNames.filter(p=>Number.isInteger(p.index))
+  if(direct)direct=people.find(p=>p.id===direct.id)||null
+ }
  function resize(){
   const cw=canvas.clientWidth||1,ch=canvas.clientHeight||1
   const ratio=Math.min(1.7,window.devicePixelRatio||1,Math.sqrt(2200000/(cw*ch)))
@@ -117,6 +132,7 @@ export function createWorld({canvas,labels,emit,snapshot}){
  const observer=new ResizeObserver(resize);observer.observe(canvas);resize()
  function config(s){
   snapshot=s
+  if(plaza.visitors.length)setParty(party,true)
   const prefs=s.settings
   weather=prefs.weather;hour=localHour(prefs)
   muted=!prefs.motion||matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -146,8 +162,8 @@ export function createWorld({canvas,labels,emit,snapshot}){
   if(open)stopMove()
   // The portrait camera points across the island. Keep its labels put away
   // until the wide view is back, rather than flashing names across the screen.
-  returning=direct>=0&&!open&&!room&&mode!=='first'
-  direct=open&&!room?roster.findIndex(x=>x.id===id):-1
+  returning=!!direct&&!open&&!room&&mode!=='first'
+  direct=open&&!room?people.find(p=>p.id===id):null
  }
  function go(target,after,marker=true){
   steps=route(h,target)
@@ -200,7 +216,7 @@ export function createWorld({canvas,labels,emit,snapshot}){
   return b
  }
  function enter(key){
-  stopMove();direct=-1
+  stopMove();direct=null
   indoor.leave();indoor=key==='council'?hall:['makers','reading','memories'].includes(key)?sea:cabin
   if(!indoor.enter(key,options))return
   room=key;marks.forEach(b=>b.remove())
@@ -212,14 +228,13 @@ export function createWorld({canvas,labels,emit,snapshot}){
   stopMove();indoor.leave();room='';marks.forEach(b=>b.remove());marks=[];emit('room','')
  }
  function gather(ids){
-  party=uniqueInts(ids.map(id=>roster.findIndex(r=>r.id===id)).filter(i=>i>=0))
+  setParty(ids)
   buddy=-1;emit('dismiss');if(room)leave()
-  if(party.length){mode=previousMode='follow';emit('view',mode);angle=0;zoom=1.56;go(center);emit('notice','小队正前往广场，点名签开始交流。')}
+  if(party.length){mode=previousMode='follow';emit('view',mode);angle=0;zoom=plaza.visitors.length?1.92:1.56;go(center);emit('notice','小队正前往广场，点名签开始交流。')}
   else reset()
  }
- const uniqueInts=values=>[...new Set(values)]
  function accompany(index){
-  buddy=index;party=[];emit('dismiss');if(room)leave()
+  buddy=index;setParty([]);emit('dismiss');if(room)leave()
   emit('notice',index<0?'伙伴已返回小屋':'和 '+roster[index].name+' 一起去栈桥看海吧')
  }
  function reset(){
@@ -241,10 +256,11 @@ export function createWorld({canvas,labels,emit,snapshot}){
  function hit(x,y){
   if(room){indoor.pick(x,y);return}
   ray.setFromCamera({x:x/w*2-1,y:1-y/height*2},cam)
-  const result=ray.intersectObjects(characters.map(c=>c.m),true)[0]
+  const result=ray.intersectObjects(people.map(c=>c.m),true)[0]
   if(result){
    let node=result.object
    while(node.parent!==world&&node.parent)node=node.parent
+   if(node.userData.guestId)return selectGuest(node.userData.guestId)
    return visit(characters.findIndex(c=>c.m===node))
   }
   if(w<=760){
@@ -253,7 +269,7 @@ export function createWorld({canvas,labels,emit,snapshot}){
     const r=hypot(x-p.faceX,y-p.faceY)
     if(r<d){closest=p;d=r}
    }
-   if(closest)return visit(closest.index)
+   if(closest)return Number.isInteger(closest.index)?visit(closest.index):selectGuest(closest.id)
   }
   const house=island.pickHouse(ray)
   if(house>=0)return goBuilding(house)
@@ -334,7 +350,7 @@ export function createWorld({canvas,labels,emit,snapshot}){
   stride+=dist*2.36
   h.y=island.groundY(h)+(muted?0:Math.abs(sin(stride))*.065*heroWalk+.008*sin(t*2.8))
   feet.forEach((f,i)=>f.rotation.x=muted?0:sin(stride+i*PI)*.62*heroWalk)
-  if(direct>=0){const dest=characters[direct].m.position;heading.value=Math.atan2(dest.x-h.x,dest.z-h.z)}
+  if(direct){const dest=direct.m.position;heading.value=Math.atan2(dest.x-h.x,dest.z-h.z)}
   hero.rotation.y=turn(hero.rotation.y,heading.value,dt)
  }
  function moveResidents(dt){
@@ -342,13 +358,10 @@ export function createWorld({canvas,labels,emit,snapshot}){
   for(const a of characters){
    const {i,m}=a,p=m.position
    const duty=work[i].priority,follow=buddy===i&&!duty,meeting=party.includes(i)&&party.length>0&&!duty
-   const watching=direct===i||pending?.type==='resident'&&pending.i===i
+   const watching=direct===a||pending?.type==='resident'&&pending.i===i
    const atHome=island.hubs[i]
    const target=atHome.clone()
-   if(meeting){
-    const phase=(party.indexOf(i)+.5)*PI*2/party.length
-    target.set(sin(phase)*2.56,.055,center.z+cos(phase)*2.56)
-   }
+   if(meeting)target.copy(meetingSpot(center,party.indexOf(i),party.length))
    if(follow)target.copy(h)
    if(!duty&&!follow&&!meeting&&!work[i].job){
     const {toward,side}=routine(i,t,hour,weather,!muted)
@@ -374,32 +387,37 @@ export function createWorld({canvas,labels,emit,snapshot}){
    let step=travel(p,a.track,dt*(follow?5.75:meeting?2.65:2.35),a.heading)
    a.walk+=((step>.001?1:0)-a.walk)*(1-Math.exp(-14*dt))
    m.rotation.y=turn(m.rotation.y,a.heading.value,dt);p.y=island.groundY(p)
-   m.userData.tick(t,muted?0:a.walk,busy[i]&&!watching&&a.walk<.02,direct===i&&!muted?1:0)
+   m.userData.tick(t,muted?0:a.walk,busy[i]&&!watching&&a.walk<.02,direct===a&&!muted?1:0)
    if(distance(p,h)<closest){closest=distance(p,h);nearest=i}
   }
   if(near!==nearest){near=nearest;emit('near',near)}
  }
  function camera(dt){
   const speed=muted?1:1-Math.exp(-dt*(returning?11:6))
-  let facing=angle,scale=zoom,target=mode==='island'?center.clone():h.clone()
-  if(direct>=0){
-   const dest=characters[direct].m.position,d=dest.clone().sub(h)
+  // Footstep bounce and breathing belong to the traveller, not the lens.
+  // Project labels from a fixed floor height once the player has stopped.
+  const ground=island.groundY(h)
+  let facing=angle,scale=zoom,target=mode==='island'?center.clone():vec(h.x,ground,h.z)
+  if(direct){
+   const dest=direct.m.position,d=dest.clone().sub(h)
    facing=Math.atan2(-d.z,d.x);if(cos(facing-angle)<0)facing+=PI
    scale=2.45;target=h.clone().lerp(dest,.55);target.y=.69
   }else if(panel&&mode==='island'&&w/height<.75)scale=.9
   const orbit=Math.atan2(sin(facing-view),cos(facing-view))*speed
   // A single swipe can deliver an entire turn between two slow frames.
   // Keep the visible island and its radial labels moving together.
-  const maxOrbit=muted||returning||direct>=0||mode==='first'?PI:Math.min(.21,dt*5.25)
+  const maxOrbit=muted||returning||direct||mode==='first'?PI:Math.min(.21,dt*5.25)
   view+=clamp(orbit,-maxOrbit,maxOrbit)
   lens+=(scale-lens)*speed
+  if(Math.abs(scale-lens)<.00001)lens=scale
   const ratio=w/height,span=Math.max(11.85,14.3/ratio)/lens
-  if(direct>=0&&innerWidth<=760)target.add(vec(sin(view),0,cos(view)).multiplyScalar(span*.75))
-  if(mode==='island'&&direct<0)target.z=1.05
+  if(direct&&innerWidth<=760)target.add(vec(sin(view),0,cos(view)).multiplyScalar(span*.75))
+  if(mode==='island'&&!direct)target.z=1.05
   focus.lerp(target,speed)
-  hero.visible=mode!=='first'||direct>=0
-  if(mode==='first'&&direct<0){
-   cam=eyes;eyes.position.copy(h).add(vec(0,1.5,0))
+  if(focus.distanceToSquared(target)<1e-8)focus.copy(target)
+  hero.visible=mode!=='first'||!!direct
+  if(mode==='first'&&!direct){
+   cam=eyes;eyes.position.set(h.x,ground+1.5,h.z)
    eyes.lookAt(eyes.position.clone().add(vec(-sin(view)*cos(pitch),sin(pitch),-cos(view)*cos(pitch))))
   }else{
    cam=ortho
@@ -507,14 +525,14 @@ export function createWorld({canvas,labels,emit,snapshot}){
     }
     indoor.tick(t,dt)
    }
-   else{camera(dt);island.tick(t,dt);renderer.render(world,cam)}
+   else{camera(dt);plaza.face(cam,t,cam===eyes);island.tick(t,dt);renderer.render(world,cam)}
    showMarks(dt)
    if(!started){started=true;emit('ready')}
   }catch(e){console.error(e.message);stop();emit('fallback')}
  }
  function stop(){
   stopped=true;cancelAnimationFrame(handle);observer.disconnect();removeEventListener('keydown',keydown)
-  indoor.dispose();island.dispose();renderer.dispose();labels.replaceChildren()
+  setParty([]);indoor.dispose();island.dispose();renderer.dispose();labels.replaceChildren()
  }
  canvas.addEventListener('webglcontextlost',()=>{stop();emit('fallback')},{once:true})
  handle=requestAnimationFrame(frame)

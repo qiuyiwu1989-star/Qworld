@@ -10,7 +10,8 @@
     "smoke": "node scripts/verify.mjs --smoke",
     "shelf": "node src/library/build.mjs && node src/library/build-links.mjs",
     "app": "node scripts/mac-app.mjs",
-    "verify": "node scripts/verify.mjs"
+    "verify": "node scripts/verify.mjs",
+    "reproduce": "node scripts/reproduce.mjs"
   },
   "dependencies": {
     "three": "0.188.0"

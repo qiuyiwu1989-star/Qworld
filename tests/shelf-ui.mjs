@@ -29,6 +29,51 @@ try{
  const rows=await get('shelves'),details=JSON.parse(readFileSync('local/library-links.json'))
  const selected=rows.filter(x=>['演讲','产品','幻灯'].includes(x.kind))
  assert.equal(selected.length,57)
+ const before=app.engine.getState()
+ const auth={'x-isle-key':app.key,origin:app.origin,'content-type':'application/json'}
+ const url=app.origin+'/api/shelf-probe'
+ assert.equal((await fetch(url,{headers:auth})).status,404)
+ for(const [headers,body,status] of [[{...auth,'x-isle-key':'bad'},{},401],[{...auth,origin:'https://example.invalid'},{},403],[auth,{query:'换题'},400]]){
+  assert.equal((await fetch(url,{method:'POST',headers,body:JSON.stringify(body)})).status,status)
+ }
+ assert.equal((await fetch(url+'?cmd=invalid',{method:'POST',headers:auth,body:'{}'})).status,400)
+ await press('library');await tap('只读接入');await page('shelfTool')
+ assert.equal(await box.getByText('查看本机配置',{exact:true}).count(),0)
+ const tested=p.waitForResponse(r=>r.url()===url)
+ await tap('在本机自检')
+ const response=await tested
+ assert.equal(response.status(),200)
+ const proof=await response.json()
+ assert.equal(proof.tool,'search_library')
+ assert.equal(proof.item.matched,'提问')
+ await box.getByText('本机书架已答复',{exact:true}).waitFor()
+ await box.getByText(proof.item.title,{exact:true}).waitFor()
+ await tap('查看本机配置')
+ assert.ok(await box.evaluate(n=>n.scrollWidth<=n.clientWidth+1))
+ const file=p.waitForEvent('download')
+ await tap('下载配置示例')
+ const output=await file
+ assert.equal(output.suggestedFilename(),'yiverse-library.json')
+ assert.deepEqual(JSON.parse(readFileSync(await output.path())),proof.config)
+ await tap('回到书章对照')
+ await page('read')
+ await box.getByText(/提问/).first().waitFor()
+ await press('back');await page('shelfTool')
+ await box.getByText('本机书架已答复',{exact:true}).waitFor()
+ const disabled=process.env.YIVERSE_LIBRARY_MCP_DISABLED
+ try{
+  process.env.YIVERSE_LIBRARY_MCP_DISABLED='1'
+  await tap('重新自检')
+  await box.getByText('本次自检未通过',{exact:true}).waitFor()
+  assert.equal(await box.getByText('查看本机配置',{exact:true}).count(),0)
+  assert.equal(await box.getByText('本机书架已答复',{exact:true}).count(),0)
+ }finally{
+  if(disabled===undefined)delete process.env.YIVERSE_LIBRARY_MCP_DISABLED
+  else process.env.YIVERSE_LIBRARY_MCP_DISABLED=disabled
+ }
+ assert.equal(app.engine.getState().revision,before.revision)
+ assert.equal(app.engine.getState().calls,before.calls)
+ await press('close')
  for(const r of selected){
   const response=await get('card?id='+encodeURIComponent(r.id))
   assert.deepEqual(response.work,details.works.find(w=>w.id===r.id))
@@ -88,7 +133,7 @@ try{
  assert.equal(state().jobs.length,0)
  assert.equal(state().usage.length,0)
  assert.deepEqual(errors,[])
- console.log('通过 · 57 条逐份比对，三种预览和同源入口、选入圆桌，项目记忆手动勾选与跨项目隔离，全程零外发')
+ console.log('通过 · 书架独立进程自检与配置下载、57 条逐份比对，三种预览和同源入口、选入圆桌，项目记忆手动勾选与跨项目隔离，全程零外发')
 }finally{
  app?.close()
  await browser.close()
