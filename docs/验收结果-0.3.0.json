@@ -1,0 +1,829 @@
+{
+  "version": "0.3.0",
+  "commit": "d93ddf69b37374abe52c1c35a6627f3cfe694e0c",
+  "scope": "本机 Mac 的隔离验收。测试手帐与个人工作分开。口语动作、同题任务和建设计划采用不同分母。",
+  "plan": {
+    "at": "2026-12-28 04:14",
+    "counts": [
+      [
+        "已验证",
+        61
+      ],
+      [
+        "部分可用",
+        2
+      ],
+      [
+        "开发中",
+        0
+      ],
+      [
+        "待接入",
+        1
+      ],
+      [
+        "待验证",
+        0
+      ],
+      [
+        "计划中",
+        0
+      ]
+    ],
+    "unverified": [
+      {
+        "id": "15",
+        "name": "接通独立身份",
+        "state": "待接入"
+      },
+      {
+        "id": "56",
+        "name": "小规模验证与改进",
+        "state": "部分可用"
+      },
+      {
+        "id": "64",
+        "name": "日常使用验收",
+        "state": "部分可用"
+      }
+    ]
+  },
+  "build": {
+    "node": "v24.16.0",
+    "platform": "darwin",
+    "started": "2026-12-27T20:30:51.747Z",
+    "finished": "2026-12-27T20:41:57.574Z",
+    "seconds": 665.8,
+    "groups": [
+      {
+        "name": "构建",
+        "ok": true,
+        "seconds": 0.2
+      },
+      {
+        "name": "同题复测",
+        "ok": true,
+        "seconds": 0.2
+      },
+      {
+        "name": "本机测试",
+        "ok": true,
+        "seconds": 4.6,
+        "tests": 323,
+        "pass": 323,
+        "skipped": 0
+      },
+      {
+        "name": "chromium / rooms",
+        "ok": true,
+        "seconds": 15.2
+      },
+      {
+        "name": "chromium / voyage",
+        "ok": true,
+        "seconds": 18.7
+      },
+      {
+        "name": "chromium / council",
+        "ok": true,
+        "seconds": 22.5
+      },
+      {
+        "name": "chromium / relay-ui",
+        "ok": true,
+        "seconds": 1
+      },
+      {
+        "name": "chromium / plaza-motion",
+        "ok": true,
+        "seconds": 16
+      },
+      {
+        "name": "webkit / walk",
+        "ok": true,
+        "seconds": 10.3
+      },
+      {
+        "name": "chromium / walk",
+        "ok": true,
+        "seconds": 10.9
+      },
+      {
+        "name": "webkit / review-ui",
+        "ok": true,
+        "seconds": 6.8
+      },
+      {
+        "name": "chromium / review-ui",
+        "ok": true,
+        "seconds": 6.7
+      },
+      {
+        "name": "webkit / comparison-ui",
+        "ok": true,
+        "seconds": 18.9
+      },
+      {
+        "name": "chromium / comparison-ui",
+        "ok": true,
+        "seconds": 18.5
+      },
+      {
+        "name": "webkit / project-ui",
+        "ok": true,
+        "seconds": 4.4
+      },
+      {
+        "name": "chromium / project-ui",
+        "ok": true,
+        "seconds": 20.2
+      },
+      {
+        "name": "webkit / crew-ui",
+        "ok": true,
+        "seconds": 10.9
+      },
+      {
+        "name": "chromium / crew-ui",
+        "ok": true,
+        "seconds": 26.8
+      },
+      {
+        "name": "webkit / follow-ui",
+        "ok": true,
+        "seconds": 12.2
+      },
+      {
+        "name": "chromium / follow-ui",
+        "ok": true,
+        "seconds": 25.6
+      },
+      {
+        "name": "webkit / shelf-ui",
+        "ok": true,
+        "seconds": 2.4
+      },
+      {
+        "name": "chromium / shelf-ui",
+        "ok": true,
+        "seconds": 2.4
+      },
+      {
+        "name": "webkit / visit-ui",
+        "ok": true,
+        "seconds": 9.6
+      },
+      {
+        "name": "chromium / visit-ui",
+        "ok": true,
+        "seconds": 11.7
+      },
+      {
+        "name": "webkit / voice-ui",
+        "ok": true,
+        "seconds": 2.2
+      },
+      {
+        "name": "chromium / voice-ui",
+        "ok": true,
+        "seconds": 1.5
+      },
+      {
+        "name": "webkit / plan",
+        "ok": true,
+        "seconds": 4.2
+      },
+      {
+        "name": "chromium / plan",
+        "ok": true,
+        "seconds": 3.8
+      },
+      {
+        "name": "webkit / plan-entry",
+        "ok": true,
+        "seconds": 10.2
+      },
+      {
+        "name": "chromium / plan-entry",
+        "ok": true,
+        "seconds": 10.2
+      },
+      {
+        "name": "webkit / island-journey",
+        "ok": true,
+        "seconds": 41.8
+      },
+      {
+        "name": "chromium / island-journey",
+        "ok": true,
+        "seconds": 91.3
+      },
+      {
+        "name": "webkit / marks-browser",
+        "ok": true,
+        "seconds": 29.1
+      },
+      {
+        "name": "chromium / marks-browser",
+        "ok": true,
+        "seconds": 58.1
+      },
+      {
+        "name": "webkit / dictate-browser",
+        "ok": true,
+        "seconds": 4.3
+      },
+      {
+        "name": "chromium / dictate-browser",
+        "ok": true,
+        "seconds": 3.8
+      },
+      {
+        "name": "webkit / conversation-ui",
+        "ok": true,
+        "seconds": 19.2
+      },
+      {
+        "name": "chromium / conversation-ui",
+        "ok": true,
+        "seconds": 24.4
+      },
+      {
+        "name": "webkit / dialogue-scene",
+        "ok": true,
+        "seconds": 1.2
+      },
+      {
+        "name": "chromium / dialogue-scene",
+        "ok": true,
+        "seconds": 10.4
+      },
+      {
+        "name": "webkit / talk-world",
+        "ok": true,
+        "seconds": 27.5
+      },
+      {
+        "name": "chromium / talk-world",
+        "ok": true,
+        "seconds": 45.9
+      }
+    ]
+  },
+  "eval": {
+    "total": 24,
+    "comparable": 23,
+    "baselinePassed": 18,
+    "currentPassed": 23,
+    "improved": 5,
+    "regressed": 0,
+    "stable": 18,
+    "failed": 0,
+    "notComparable": 1,
+    "currentOnlyPassed": 1
+  },
+  "offline": {
+    "started": "2026-12-27T20:29:26.174Z",
+    "finished": "2026-12-27T20:30:51.356Z",
+    "warmRequests": {
+      "n": 24,
+      "medianMs": 1559.5,
+      "maxMs": 4824
+    },
+    "microphone": false,
+    "syntheticVoice": true,
+    "counts": [
+      {
+        "name": "phrases",
+        "hash": "2395a5243deb575f6b067ef835a5e182c65a3008b196e7549cfa863ce1e66696",
+        "total": 40,
+        "model": 34,
+        "combined": 40
+      },
+      {
+        "name": "field",
+        "hash": "3a0d8dd8faa2c9b949363241d505ae5555e931694cb149a37e1f8069559e2f31",
+        "total": 24,
+        "model": 17,
+        "combined": 24
+      },
+      {
+        "name": "office",
+        "hash": "22f6d14c40f8139924c6515dc058776c113f974d4ee9382bb3778fececf047e1",
+        "total": 12,
+        "model": 10,
+        "combined": 12
+      }
+    ],
+    "office": [
+      {
+        "i": 1,
+        "action": "追问",
+        "speaker": "claude",
+        "basis": "伙伴的建议",
+        "ids": [],
+        "calls": 2,
+        "ms": 1194
+      },
+      {
+        "i": 2,
+        "action": "立项",
+        "speaker": "codex-m5",
+        "basis": "给你的提议",
+        "ids": [],
+        "calls": 2,
+        "ms": 1830
+      },
+      {
+        "i": 3,
+        "action": "分工",
+        "speaker": "hermes",
+        "basis": "给你的提议",
+        "ids": [],
+        "calls": 2,
+        "ms": 1493
+      },
+      {
+        "i": 4,
+        "action": "入职",
+        "speaker": "hermes",
+        "basis": "给你的提议",
+        "ids": [],
+        "calls": 2,
+        "ms": 1857
+      },
+      {
+        "i": 5,
+        "action": "进度",
+        "speaker": "hermes",
+        "basis": "本机工具",
+        "ids": [],
+        "calls": 1,
+        "ms": 783
+      },
+      {
+        "i": 6,
+        "action": "闲聊",
+        "speaker": "hermes",
+        "basis": "伙伴的建议",
+        "ids": [],
+        "calls": 2,
+        "ms": 1805
+      },
+      {
+        "i": 7,
+        "action": "写作",
+        "speaker": "claude",
+        "basis": "伙伴的建议",
+        "ids": [],
+        "calls": 2,
+        "ms": 1212
+      },
+      {
+        "i": 8,
+        "action": "讨论",
+        "speaker": "kimi-code",
+        "basis": "两岗接力 · 共用本机千问",
+        "ids": [],
+        "calls": 3,
+        "ms": 3576
+      },
+      {
+        "i": 9,
+        "action": "许可",
+        "speaker": "hermes",
+        "basis": "本机工具",
+        "ids": [],
+        "calls": 1,
+        "ms": 807
+      },
+      {
+        "i": 10,
+        "action": "翻书",
+        "speaker": "fande",
+        "basis": "本机书架",
+        "ids": [],
+        "calls": 1,
+        "ms": 762
+      },
+      {
+        "i": 11,
+        "action": "带路",
+        "speaker": "hermes",
+        "basis": "本机工具",
+        "ids": [],
+        "calls": 1,
+        "ms": 743
+      },
+      {
+        "i": 12,
+        "action": "挑错",
+        "speaker": "kimi-code",
+        "basis": "伙伴的建议",
+        "ids": [],
+        "calls": 2,
+        "ms": 2534
+      }
+    ],
+    "turns": [
+      {
+        "action": "讨论",
+        "speaker": "kimi-code",
+        "sources": [
+          "chapter-education-08"
+        ],
+        "canKeep": true,
+        "handoff": false,
+        "calls": 3,
+        "ms": 4824
+      },
+      {
+        "action": "接力",
+        "speaker": "claude",
+        "sources": [
+          "chapter-education-08"
+        ],
+        "canKeep": true,
+        "handoff": true,
+        "calls": 2,
+        "ms": 1706
+      },
+      {
+        "action": "接力",
+        "speaker": "claude",
+        "sources": [],
+        "canKeep": true,
+        "handoff": true,
+        "calls": 2,
+        "ms": 1250
+      },
+      {
+        "action": "追问",
+        "speaker": "claude",
+        "sources": [],
+        "canKeep": false,
+        "handoff": false,
+        "calls": 2,
+        "ms": 1302
+      },
+      {
+        "action": "写作",
+        "speaker": "claude",
+        "sources": [],
+        "canKeep": true,
+        "handoff": false,
+        "calls": 2,
+        "ms": 1722
+      },
+      {
+        "action": "许可",
+        "speaker": "hermes",
+        "sources": [],
+        "canKeep": false,
+        "handoff": false,
+        "calls": 1,
+        "ms": 701
+      },
+      {
+        "action": "立项",
+        "speaker": "codex-m5",
+        "sources": [],
+        "canKeep": false,
+        "handoff": false,
+        "calls": 2,
+        "ms": 1704
+      },
+      {
+        "action": "立项",
+        "speaker": "codex-m5",
+        "sources": [],
+        "canKeep": false,
+        "handoff": false,
+        "calls": 2,
+        "ms": 1885
+      },
+      {
+        "action": "入职",
+        "speaker": "hermes",
+        "sources": [],
+        "canKeep": false,
+        "handoff": false,
+        "calls": 2,
+        "ms": 1944
+      },
+      {
+        "action": "分工",
+        "speaker": "hermes",
+        "sources": [],
+        "canKeep": false,
+        "handoff": false,
+        "calls": 2,
+        "ms": 1445
+      },
+      {
+        "action": "接力",
+        "speaker": "claude",
+        "sources": [
+          "chapter-education-08"
+        ],
+        "canKeep": true,
+        "handoff": true,
+        "calls": 2,
+        "ms": 1626
+      },
+      {
+        "action": "进度",
+        "speaker": "hermes",
+        "sources": [],
+        "canKeep": false,
+        "handoff": false,
+        "calls": 1,
+        "ms": 762
+      }
+    ]
+  },
+  "unseen": {
+    "scope": "另拟的 12 句，仅动作命中情况。首轮数据保留，不用回测成绩倒推日常成功率。",
+    "sha256": "22f6d14c40f8139924c6515dc058776c113f974d4ee9382bb3778fececf047e1",
+    "first": {
+      "at": "2026-12-27T20:01:51.545Z",
+      "hits": 11,
+      "cases": [
+        {
+          "i": 1,
+          "expected": [
+            "追问"
+          ],
+          "guess": "接力",
+          "action": "追问",
+          "correct": true
+        },
+        {
+          "i": 2,
+          "expected": [
+            "立项"
+          ],
+          "guess": "立项",
+          "action": "立项",
+          "correct": true
+        },
+        {
+          "i": 3,
+          "expected": [
+            "分工"
+          ],
+          "guess": "立项",
+          "action": "分工",
+          "correct": true
+        },
+        {
+          "i": 4,
+          "expected": [
+            "入职"
+          ],
+          "guess": "入职",
+          "action": "入职",
+          "correct": true
+        },
+        {
+          "i": 5,
+          "expected": [
+            "进度"
+          ],
+          "guess": "进度",
+          "action": "闲聊",
+          "correct": false
+        },
+        {
+          "i": 6,
+          "expected": [
+            "闲聊"
+          ],
+          "guess": "闲聊",
+          "action": "闲聊",
+          "correct": true
+        },
+        {
+          "i": 7,
+          "expected": [
+            "写作"
+          ],
+          "guess": "写作",
+          "action": "写作",
+          "correct": true
+        },
+        {
+          "i": 8,
+          "expected": [
+            "讨论"
+          ],
+          "guess": "讨论",
+          "action": "讨论",
+          "correct": true
+        },
+        {
+          "i": 9,
+          "expected": [
+            "许可",
+            "追问"
+          ],
+          "guess": "许可",
+          "action": "许可",
+          "correct": true
+        },
+        {
+          "i": 10,
+          "expected": [
+            "翻书"
+          ],
+          "guess": "翻书",
+          "action": "翻书",
+          "correct": true
+        },
+        {
+          "i": 11,
+          "expected": [
+            "带路"
+          ],
+          "guess": "带路",
+          "action": "带路",
+          "correct": true
+        },
+        {
+          "i": 12,
+          "expected": [
+            "挑错"
+          ],
+          "guess": "挑错",
+          "action": "挑错",
+          "correct": true
+        }
+      ]
+    },
+    "recheck": {
+      "at": "2026-12-27T20:10:25.510Z",
+      "hits": 12,
+      "cases": [
+        {
+          "i": 1,
+          "expected": [
+            "追问"
+          ],
+          "guess": "接力",
+          "action": "追问",
+          "correct": true
+        },
+        {
+          "i": 2,
+          "expected": [
+            "立项"
+          ],
+          "guess": "立项",
+          "action": "立项",
+          "correct": true
+        },
+        {
+          "i": 3,
+          "expected": [
+            "分工"
+          ],
+          "guess": "立项",
+          "action": "分工",
+          "correct": true
+        },
+        {
+          "i": 4,
+          "expected": [
+            "入职"
+          ],
+          "guess": "入职",
+          "action": "入职",
+          "correct": true
+        },
+        {
+          "i": 5,
+          "expected": [
+            "进度"
+          ],
+          "guess": "进度",
+          "action": "进度",
+          "correct": true
+        },
+        {
+          "i": 6,
+          "expected": [
+            "闲聊"
+          ],
+          "guess": "闲聊",
+          "action": "闲聊",
+          "correct": true
+        },
+        {
+          "i": 7,
+          "expected": [
+            "写作"
+          ],
+          "guess": "写作",
+          "action": "写作",
+          "correct": true
+        },
+        {
+          "i": 8,
+          "expected": [
+            "讨论"
+          ],
+          "guess": "讨论",
+          "action": "讨论",
+          "correct": true
+        },
+        {
+          "i": 9,
+          "expected": [
+            "许可",
+            "追问"
+          ],
+          "guess": "许可",
+          "action": "许可",
+          "correct": true
+        },
+        {
+          "i": 10,
+          "expected": [
+            "翻书"
+          ],
+          "guess": "翻书",
+          "action": "翻书",
+          "correct": true
+        },
+        {
+          "i": 11,
+          "expected": [
+            "带路"
+          ],
+          "guess": "带路",
+          "action": "带路",
+          "correct": true
+        },
+        {
+          "i": 12,
+          "expected": [
+            "挑错"
+          ],
+          "guess": "挑错",
+          "action": "挑错",
+          "correct": true
+        }
+      ]
+    }
+  },
+  "engines": [
+    {
+      "provider": "qwen",
+      "seconds": 5.102,
+      "input": 195,
+      "output": 159
+    },
+    {
+      "provider": "codex",
+      "seconds": 17.439,
+      "input": 16282,
+      "output": 172
+    }
+  ],
+  "walkthrough": [
+    {
+      "record": false,
+      "succeeded": true,
+      "seconds": 35.78,
+      "browser": "webkit",
+      "actors": [
+        "fande",
+        "claude",
+        "kimi-code"
+      ],
+      "provider": "qwen",
+      "draftsKept": 2,
+      "accepted": 0
+    },
+    {
+      "record": true,
+      "succeeded": true,
+      "seconds": 54.59,
+      "browser": "webkit",
+      "actors": [
+        "fande",
+        "claude",
+        "kimi-code"
+      ],
+      "provider": "qwen",
+      "draftsKept": 2,
+      "accepted": 0
+    }
+  ],
+  "demo": {
+    "lengthSeconds": 54.84,
+    "width": 1384,
+    "height": 888,
+    "sha256": "5b610e947522f52865d9234aad001a51db4a19e1351c3efc431d5c6a324f2a12"
+  }
+}
