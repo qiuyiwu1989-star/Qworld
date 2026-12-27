@@ -364,7 +364,9 @@ export function createWorld({canvas,labels,emit,snapshot}){
    const target=atHome.clone()
    if(meeting)target.copy(meetingSpot(center,party.indexOf(i),party.length))
    if(follow)target.copy(h)
-   if(!duty&&!follow&&!meeting&&!work[i].job){
+   // Keep idle walks away from the centre during a guest gathering. People
+   // can still work or be visited. Routines resume on dismissal.
+   if(!duty&&!follow&&!meeting&&!work[i].job&&!plaza.visitors.length){
     const {toward,side}=routine(i,t,hour,weather,!muted)
     if(toward){
      const v=center.clone().sub(atHome).normalize()
@@ -463,7 +465,8 @@ export function createWorld({canvas,labels,emit,snapshot}){
   const point=v=>project(v,cam,w,height)
   const right=vec().setFromMatrixColumn(cam.matrixWorld,0)
   function protect(m,r,headY){
-   const p=m.position,foot=point(p),anchor=point(p.clone().add(vec(0,headY,0)))
+   const p=gathering&&m===hero?vec(h.x,island.groundY(h),h.z):m.position
+   const foot=point(p),anchor=point(p.clone().add(vec(0,headY,0)))
    const face=point(p.clone().add(vec(0,headY*.647,0)))
    const unit=Math.abs(point(p.clone().add(right)).x-foot.x)
    const radius=Math.max(7,r*unit)+2

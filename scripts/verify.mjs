@@ -67,7 +67,7 @@ try{
   await run('同题复测',['src/eval/run.mjs','--check'])
   await run('本机测试',['--test','--test-reporter=spec',...readdirSync('tests').filter(n=>n.endsWith('.test.mjs')).sort().map(n=>'tests/'+n)])
  }
- if(mode==='full')for(const suite of ['rooms','voyage','council','relay-ui'])await run('chromium / '+suite,['tests/'+suite+'.mjs'])
+ if(mode==='full')for(const suite of ['rooms','voyage','council','relay-ui','plaza-motion'])await run('chromium / '+suite,['tests/'+suite+'.mjs'])
  if(mode!=='unit'){
   const suites=mode==='smoke'?['walk']:['walk','review-ui','comparison-ui','project-ui','crew-ui','follow-ui','shelf-ui','visit-ui','voice-ui','plan','plan-entry','island-journey','marks-browser']
   for(const suite of suites)for(const engine of ['webkit','chromium'])await run(engine+' / '+suite,['tests/'+suite+'.mjs'],engine)

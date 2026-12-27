@@ -53,10 +53,12 @@ export function plazaMarks(items,avoid,w,h,dt,origin,party){
     const x=p.ax-origin.x,y=(p.ay-origin.y)/.669,r=Math.max(1,Math.hypot(x,y))
     p.around=true
     if(order>=0){
-      const a=Math.atan2(y,x)-Math.PI/10
-      const radius=1.35*r+32
+      // Cap the sideways offset in screen space. A fixed angle at desktop
+      // zoom can pull a name across its neighbours as the camera turns.
+      const a=Math.atan2(y,x)-Math.min(Math.PI/10,10/r)
+      const radius=1.2*r+62
       p.dx=radius*Math.cos(a)-x
-      p.dy=(.669*radius-8)*Math.sin(a)+p.face.y-p.ay-.669*y+p.height/2
+      p.dy=.669*radius*Math.sin(a)+p.face.y-p.ay-.669*y+p.height/2
     }else{
       p.dx=44*x/r
       p.dy=45*y/r+p.height/2
@@ -65,7 +67,7 @@ export function plazaMarks(items,avoid,w,h,dt,origin,party){
   }
   // Let the previous free slot travel with its role during a turn. At rest,
   // leave the pointer target alone unless another object actually gets in.
-  placeMarks([...invited.filter(Boolean),...others],avoid,w,h,moving?dt*.035:0)
+  placeMarks([...invited.filter(Boolean),...others],avoid,w,h,moving?dt*.03:0)
 }
 
 export function plazaGuests({world,island,labels,paths,label,tether,shadow,select}){
@@ -105,7 +107,6 @@ export function plazaGuests({world,island,labels,paths,label,tether,shadow,selec
       icon.style.cssText='width:10px;height:12px;flex-shrink:0;border-radius:2px;clip-path:polygon(0 0,65% 0,100% 30%,100% 100%,0 100%);background:'+color
       caption.textContent=name
       caption.style.cssText='overflow:hidden;text-overflow:ellipsis;min-width:0'
-      b.style.maxWidth='clamp(80px,13vw,118px)'
       b.style.color='#402851';b.style.border='1.5px solid '+color
       b.replaceChildren(icon,caption)
       visitors.push({id,i:id,b,m,line:tether(paths,id,color)})

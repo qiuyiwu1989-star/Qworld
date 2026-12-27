@@ -108,7 +108,7 @@ try{
  await delay(700)
  await shot('plaza-wide')
  const meetingButton=await meet.boundingBox()
- assert.ok(meetingButton.y>=198,'横屏时集合按钮应在主角下方')
+ assert.ok(meetingButton.y>=198&&meetingButton.x+meetingButton.width<166,'横屏时集合按钮应在左下方，留出名签移动的空间')
  await guest.click()
  await visible('文字岗位 · 已转正')
  await press('close')
