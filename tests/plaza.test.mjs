@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
 import {roster} from '../src/shared/catalog.js'
-import {plazaParty,plazaPositions,meetingSpot} from '../src/world/plaza.js'
+import {plazaParty,plazaPositions,meetingSpot,plazaMarks} from '../src/world/plaza.js'
 import {seatPlan} from '../src/council/seats.js'
 import {seatsFor} from '../src/world/routines.js'
 
@@ -64,4 +64,28 @@ test('one through six participants stand in distinct positions on the existing p
     }
   }
   assert.deepEqual(center.toArray(),[0,0,1.2])
+})
+
+test('six plaza names stay clickable and still on a 320 px screen when the camera rests',()=>{
+  const w=320,h=568,origin={x:160,y:260},party=ids.slice(0,6)
+  const items=party.map((i,n)=>{
+    const a=(n+.5)*Math.PI/3,ax=160+55*Math.sin(a),ay=260+37*Math.cos(a)
+    return {item:{i},ax,ay,face:{x:ax,y:ay+8},width:80,height:24}
+  })
+  const avoid=[{left:139,right:181,top:246,bottom:287},...items.map(({face:{x,y}})=>({
+    left:x-11,right:x+11,top:y-11,bottom:y+11
+  }))]
+  for(const dt of [.035,.08,.027,.04,.05]){
+    plazaMarks(items,avoid,w,h,dt,origin,party)
+    const occupied=[...avoid]
+    for(const p of items){
+      const {x,y,width,height,last}=p
+      assert(x>=width/2&&x<=w-width/2&&y>=height&&y<=h)
+      if(last)assert(Math.hypot(x-last.x,y-last.y)<.01)
+      for(const b of occupied)assert(x+width/2<=b.left||x-width/2>=b.right||y<=b.top||y-height>=b.bottom)
+      occupied.push({left:x-width/2,right:x+width/2,top:y-height,bottom:y})
+      p.last={x,y,ax:p.ax,ay:p.ay,dx:p.dx,dy:p.dy}
+      delete p.x;delete p.y
+    }
+  }
 })

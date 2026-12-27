@@ -8,7 +8,7 @@ import {roster,rooms,palette,active,latest} from '../shared/catalog.js'
 import {bot} from './town-bot.js'
 import {traveller} from './traveller.js'
 import {navigation,distance,travel,turn,placeMarks} from './navigation.js'
-import {plazaGuests,plazaParty,meetingSpot} from './plaza.js'
+import {plazaGuests,plazaParty,meetingSpot,plazaMarks} from './plaza.js'
 
 const {PI,sin,cos,hypot}=Math,vec=(...v)=>new T.Vector3(...v)
 const clamp=T.MathUtils.clamp,up=vec(0,1,0)
@@ -108,6 +108,7 @@ export function createWorld({canvas,labels,emit,snapshot}){
   if(!plaza.sync(party,snapshot))return
   people=[...characters,...plaza.visitors]
   places=[...people,...landmarks]
+  for(const place of places)place.last=null
   visibleNames=visibleNames.filter(p=>Number.isInteger(p.index))
   if(direct)direct=people.find(p=>p.id===direct.id)||null
  }
@@ -458,6 +459,7 @@ export function createWorld({canvas,labels,emit,snapshot}){
    return
   }
   const avoid=[],items=[]
+  const gathering=plaza.visitors.length>0&&cam===ortho
   const point=v=>project(v,cam,w,height)
   const right=vec().setFromMatrixColumn(cam.matrixWorld,0)
   function protect(m,r,headY){
@@ -465,10 +467,15 @@ export function createWorld({canvas,labels,emit,snapshot}){
    const face=point(p.clone().add(vec(0,headY*.647,0)))
    const unit=Math.abs(point(p.clone().add(right)).x-foot.x)
    const radius=Math.max(7,r*unit)+2
-   if(face.visible||anchor.visible)avoid.push({
-    left:face.x-radius,right:face.x+radius,
-    top:Math.min(anchor.y,face.y)-3,bottom:Math.max(foot.y,face.y)+3
-   })
+   if(face.visible||anchor.visible){
+    if(gathering&&m!==hero){
+     const clear=Math.max(8,unit*.5)
+     avoid.push({left:face.x-clear,right:face.x+clear,top:face.y-clear,bottom:face.y+clear})
+    }else avoid.push({
+     left:face.x-radius,right:face.x+radius,
+     top:Math.min(anchor.y,face.y)-3,bottom:Math.max(foot.y,face.y)+3
+    })
+   }
    return {anchor,face,unit}
   }
   if(hero.visible)protect(hero,.84,2.164)
@@ -496,7 +503,8 @@ export function createWorld({canvas,labels,emit,snapshot}){
    p.width=p.item.b.offsetWidth;p.height=p.item.b.offsetHeight
    p.dy+=p.height*.5*p.spread-6*(1-p.spread)
   }
-  placeMarks(items,avoid,w,height,muted?1:dt)
+  if(gathering)plazaMarks(items,avoid,w,height,dt,origin,party)
+  else placeMarks(items,avoid,w,height,muted?1:dt)
   for(const p of items){
    const {item,x,y,face}=p,b=item.b
    if(x===undefined){b.hidden=true;item.line(null);item.last=null;continue}

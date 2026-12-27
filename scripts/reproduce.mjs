@@ -14,7 +14,7 @@ const run=(cwd,file,args)=>execFileSync(file,args,{cwd,encoding:'utf8',timeout:9
  stdio:['ignore','pipe','pipe'],env:{...process.env,GIT_TERMINAL_PROMPT:'0',GIT_NO_LAZY_FETCH:'1',npm_config_offline:'true'}})
 const head=run(root,'git',['rev-parse','HEAD']).trim()
 const revision=head.slice(0,9)
-const clean=()=>assert.equal(run(root,'git',['status','--porcelain=v1','--untracked-files=normal']),'','请在源码提交后复建。')
+const clean=()=>assert(!run(root,'git',['status','--porcelain=v1','--untracked-files=normal']),'请在源码提交后复建。')
 clean()
 assert(existsSync(website),'请提供同级 qiuyiwu.com 公开资料源。')
 const tracked=run(root,'git',['ls-files','-z']).split('\0').filter(Boolean)
@@ -52,7 +52,7 @@ try{
  for(const f of ['library.json','library-links.json'])match('local/'+f)
  phase='基线和版本核对'
  run(copy,process.execPath,['src/eval/run.mjs','--check'])
- assert.equal(run(copy,'git',['status','--porcelain=v1','--untracked-files=normal']),'','按提交构建后源码有变化')
+ assert(!run(copy,'git',['status','--porcelain=v1','--untracked-files=normal']),'按提交构建后源码有变化')
  clean()
  assert.equal(head,run(root,'git',['rev-parse','HEAD']).trim())
  console.log('通过 · 离线安装、'+files.length+' 个构建文件、两份建设计划、公开索引、作品引文和同题复测。临时副本将移除。')

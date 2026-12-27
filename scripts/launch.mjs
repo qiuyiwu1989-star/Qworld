@@ -5,6 +5,7 @@ import {spawn,execFileSync} from 'node:child_process'
 import {existsSync,openSync,closeSync,chmodSync} from 'node:fs'
 import {setTimeout as delay} from 'node:timers/promises'
 import {portNumber,installKey} from '../server.mjs'
+import {serviceEnv} from './service-env.mjs'
 
 process.umask(0o077)
 const root=fileURLToPath(new URL('..',import.meta.url))
@@ -33,7 +34,7 @@ async function boot(){
  if(!await ping()){
   const file=join(dir,'service.log')
   const fd=openSync(file,'a',0o600)
-  const child=spawn(process.execPath,['server.mjs'],{cwd:root,stdio:['ignore',fd,fd],detached:true,env:{PATH:process.env.PATH,HOME:process.env.HOME,USER:process.env.USER,LANG:'zh_CN.UTF-8',TMPDIR:process.env.TMPDIR,TERM:'dumb'}})
+  const child=spawn(process.execPath,['server.mjs'],{cwd:root,stdio:['ignore',fd,fd],detached:true,env:serviceEnv()})
   child.on('error',()=>{});child.unref();closeSync(fd)
   let ok=false
   for(let attempt=0;attempt<60;attempt++){

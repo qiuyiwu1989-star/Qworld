@@ -2,6 +2,7 @@ import {roster} from '../shared/catalog.js'
 import {seatPlan} from '../council/seats.js'
 import {journal} from '../council/guest.js'
 import {kit} from '../rooms/kit.js'
+import {placeMarks} from './navigation.js'
 
 function activeGuest(s,id){
   return typeof id==='string'&&id.startsWith('guest-')&&id.length>6&&
@@ -38,6 +39,35 @@ export function meetingSpot(center,order,count){
   return center.clone().set(center.x+Math.sin(a)*2.56,.055,center.z+Math.cos(a)*2.56)
 }
 
+// A second ring of visitors can double the number of labels on the island.
+// Keep the inner ring in invitation order and let its labels lean into the gaps
+// between people, leaving the original outward direction for the other homes.
+export function plazaMarks(items,avoid,w,h,dt,origin,party){
+  const invited=[],others=[]
+  let moving=false
+  for(const p of items){
+    const order=party.indexOf(p.item.i)
+    if(order<0)others.push(p)
+    else invited[order]=p
+    if(!p.face)continue
+    const x=p.ax-origin.x,y=(p.ay-origin.y)/.669,r=Math.max(1,Math.hypot(x,y))
+    p.around=true
+    if(order>=0){
+      const a=Math.atan2(y,x)-Math.PI/10
+      const radius=1.35*r+32
+      p.dx=radius*Math.cos(a)-x
+      p.dy=(.669*radius-8)*Math.sin(a)+p.face.y-p.ay-.669*y+p.height/2
+    }else{
+      p.dx=44*x/r
+      p.dy=45*y/r+p.height/2
+    }
+    if(order>=0&&p.last&&Math.hypot(p.ax-p.last.ax,p.ay-p.last.ay)>.03)moving=true
+  }
+  // Let the previous free slot travel with its role during a turn. At rest,
+  // leave the pointer target alone unless another object actually gets in.
+  placeMarks([...invited.filter(Boolean),...others],avoid,w,h,moving?dt*.035:0)
+}
+
 export function plazaGuests({world,island,labels,paths,label,tether,shadow,select}){
   const visitors=[]
   let key='',tools
@@ -65,7 +95,7 @@ export function plazaGuests({world,island,labels,paths,label,tether,shadow,selec
       m.name=name;m.scale.setScalar(.85)
       m.position.copy(meetingSpot(island.center,order,party.length))
       m.position.y=island.groundY(m.position)
-      shadow(m);world.add(m)
+      shadow(m);world.add(m);m.updateMatrixWorld(true)
       const b=label(labels,name,()=>select(id),'plaza-guest')
       b.dataset.plazaGuest=id
       b.title='拜访 '+name;b.setAttribute('aria-label','拜访'+name)
@@ -74,7 +104,8 @@ export function plazaGuests({world,island,labels,paths,label,tether,shadow,selec
       const icon=document.createElement('i'),caption=document.createElement('span')
       icon.style.cssText='width:10px;height:12px;flex-shrink:0;border-radius:2px;clip-path:polygon(0 0,65% 0,100% 30%,100% 100%,0 100%);background:'+color
       caption.textContent=name
-      caption.style.cssText='overflow:hidden;text-overflow:ellipsis;max-width:clamp(4.2em,13vw,10em)'
+      caption.style.cssText='overflow:hidden;text-overflow:ellipsis;min-width:0'
+      b.style.maxWidth='clamp(80px,13vw,118px)'
       b.style.color='#402851';b.style.border='1.5px solid '+color
       b.replaceChildren(icon,caption)
       visitors.push({id,i:id,b,m,line:tether(paths,id,color)})
