@@ -1,0 +1,119 @@
+import http from 'node:http'
+import {readFileSync as read, writeFileSync as write,existsSync,mkdirSync} from 'node:fs'
+import {randomBytes,timingSafeEqual} from 'node:crypto'
+import {fileURLToPath,pathToFileURL} from 'node:url'
+import {resolve,join} from 'node:path'
+import {createLibrary} from './src/library/index.js'
+import {createEngine} from './src/runtime/engine.js'
+import {openStore,backup,must,string,plain} from './src/runtime/store.js'
+import {probe} from './src/bridge/text.js'
+const root=fileURLToPath(new URL('.',import.meta.url))
+export const portNumber=47826
+const readJSON=(name,empty)=>existsSync(name)?JSON.parse(read(name,'utf8')):empty
+export function installKey(folder){
+ mkdirSync(folder,{recursive:true,mode:0o700})
+ const file=join(folder,'session')
+ if(!existsSync(file))write(file,randomBytes(32).toString('hex'),{flag:'wx',mode:0o600})
+ const key=read(file,'utf8').trim();if(!/^[0-9a-f]{64}$/.test(key))throw Error('本地访问文件格式错误')
+ return key
+}
+export function makeHistory(raw){
+ const rows=raw?.rows||[]
+ return {at:raw?.at||'',items:rows.map(r=>({id:r.id,topic:r.topic,date:r.ts?.slice(0,10)||'',last:r.last?.slice(0,10)||'',to:r.to||'',from:r.from||'',by:r.by||'',state:r.state||''}))}
+}
+function reply(res,status,body,mime='application/json; charset=utf-8'){
+ res.writeHead(status,{'Content-Type':mime})
+ res.end(Buffer.isBuffer(body)?body:JSON.stringify(body))
+}
+const trusted=(value,secret)=>{
+ const a=Buffer.from(value||''),b=Buffer.from(secret)
+ return a.length===b.length&&timingSafeEqual(a,b)
+}
+async function parse(req,limit){
+ must(req.headers['content-type']?.split(';')[0]==='application/json','仅支持 JSON',415)
+ let bytes=0,buffers=[]
+ for await(const chunk of req){bytes+=chunk.length;must(bytes<=limit,'文件太大',413);buffers.push(chunk)}
+ let body
+ try{body=JSON.parse(Buffer.concat(buffers).toString('utf8'))}catch{must(false,'无法读取 JSON')}
+ must(plain(body),'请求内容不符合要求')
+ return body
+}
+export async function serve({port=portNumber,folder=join(root,'local'),dir=join(root,'dist'),key=installKey(folder),library=createLibrary(readJSON(join(root,'local/library.json'),[])),history=makeHistory(readJSON(join(root,'local/history.json'),{})),model,providers}={}){
+ const pages=new Map([['/',['index.html','text/html']],['/app.js',['app.js','text/javascript']],['/app.css',['app.css','text/css']],['/plan',['plan.html','text/html']],['/fallback.webp',['fallback.webp','image/webp']],['/favicon.svg',['favicon.svg','image/svg+xml']]])
+ let origin,store,engine,probing
+ let channels=providers||['codex','claude'].map(name=>({name,ready:false,reason:'核对客户端中'}))
+ function check(){
+  if(providers)return Promise.resolve(providers)
+  if(!probing)probing=Promise.all(['codex','claude'].map(probe)).then(a=>{channels.splice(0,channels.length,...a);return a}).finally(()=>{probing=null})
+  return probing
+ }
+ const server=http.createServer({requestTimeout:30000,headersTimeout:10000},async(req,res)=>{
+  try{
+   res.setHeader('Cache-Control','no-store')
+   res.setHeader('X-Content-Type-Options','nosniff')
+   res.setHeader('Referrer-Policy','no-referrer')
+   res.setHeader('X-Frame-Options','DENY')
+   res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()')
+   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'"+(req.url==='/plan'?" 'unsafe-inline'":"")+"; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
+   must(origin&&'http://'+req.headers.host===origin,'仅限本机地址',403)
+   const {pathname:path,searchParams:params}=new URL(req.url,origin)
+   if(path==='/ping'&&req.method==='GET')return reply(res,200,{app:'YiVerse',version:1})
+   if(req.method==='GET'&&pages.has(path)){
+    const [file,mime]=pages.get(path)
+    must(existsSync(join(dir,file)),'前端文件尚未生成',404)
+    return reply(res,200,read(join(dir,file)),mime+(mime.startsWith('image')?'':'; charset=utf-8'))
+   }
+   must(path.startsWith('/api/'),'未找到入口',404)
+   must(!req.headers.origin||req.headers.origin===origin,'来源不符',403)
+   must(trusted(req.headers['x-isle-key'],key),'请从本机启动入口重新进岛',401)
+   must(engine,'正在加载本地存档',503)
+   const route=path.slice(5)
+   if(req.method==='GET'){
+    if(route==='state')return reply(res,200,engine.getState())
+    if(route==='revision')return reply(res,200,{revision:store.state.revision})
+    if(route==='backup')return reply(res,200,backup(store.state))
+    if(route==='history')return reply(res,200,history)
+    if(route==='shelves')return reply(res,200,library.items)
+    if(route==='find'){
+     const q=string(params.get('q')||'',240,false),kind=params.get('kind')||undefined
+     const items=library.search(q,{kind,limit:320})
+     const extra=q&&!items.length?library.related?.(q,{kind,limit:20})||[]:[]
+     return reply(res,200,{items,extra})
+    }
+    if(route==='card'){
+     const item=library.get(params.get('id'));must(item,'资料已移除',404)
+     return reply(res,200,{item,citation:library.cite(item.id,string(params.get('q')||'',240,false))})
+    }
+    must(false,'无此查询',404)
+   }
+   must(req.method==='POST'&&req.headers.origin===origin,'仅允许同源提交',403)
+   const body=await parse(req,['inspect','restore'].includes(route)?50*1024*1024:190000)
+   if(route==='probe')await check()
+   const result=route==='probe'?null:engine.action(route,body)
+   return reply(res,200,{result:result??null,state:engine.getState()})
+  }catch(e){
+   if(res.headersSent||res.destroyed)return
+   if(!e.status)console.error('请求处理失败',e.code||e.name)
+   reply(res,e.status||500,{error:e.status?e.message:'本地服务无法完成操作，请保留输入并重试'})
+  }
+ })
+ await new Promise((ok,bad)=>{server.once('error',bad);server.listen(port,'127.0.0.1',ok)})
+ origin='http://127.0.0.1:'+server.address().port
+ try{
+  store=openStore(join(folder,'island.sqlite'))
+  engine=createEngine({store,library,model,providers:channels})
+  await check()
+ }catch(e){server.close();throw e}
+ let closing=false
+ function close(){
+  if(closing)return
+  closing=true;engine.shutdown();server.close();server.closeIdleConnections();store.close()
+ }
+ return {origin,key,close,store,engine}
+}
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
+ process.umask(0o077)
+ const {origin,close}=await serve()
+ console.log('懿世界已就绪 '+origin+' · 仅本机访问')
+ for(const sig of ['SIGTERM','SIGINT'])process.once(sig,close)
+}
