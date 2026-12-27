@@ -227,7 +227,8 @@ async function check(id){
  if(id==='57')await words('查看今日用量').waitFor()
  if(id==='60')await button('在本机自检').waitFor()
  if(id==='26'||id==='59'){
-  assert.match(body,/已登录 0 \/ 2/)
+  assert.match(body,/已就绪 0 \/ 3/)
+  for(const channel of ['本机千问','Codex CLI','Claude CLI'])assert.ok(body.includes(channel),channel)
   assert.equal(await button('预览第一次发送').isDisabled(),true)
  }
  if(id==='42')await button('播放岛上声音').waitFor()

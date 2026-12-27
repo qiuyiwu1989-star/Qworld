@@ -16,7 +16,8 @@ export const skills=[
 ]
 export const skill=id=>skills.find(x=>x.id===id)
 export const statuses={tested:'已答题',queued:'待领取',running:'处理中',blocked:'需处理',ready:'等你验收',changes:'待修改',accepted:'已采纳',rejected:'已驳回',cancelled:'已取消'}
-export const providerName={local:'本机工具',codex:'Codex CLI',claude:'Claude CLI',manual:'人工交回'}
+export const textProviders=Object.freeze(['codex','claude','qwen'])
+export const providerName={local:'本机工具',codex:'Codex CLI',claude:'Claude CLI',qwen:'本机千问',manual:'人工交回'}
 export const active=s=>s==='running'||s==='queued'
 export const dayKey=(when=Date.now())=>{
  const d=new Date(when);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')

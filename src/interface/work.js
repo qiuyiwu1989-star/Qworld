@@ -1,16 +1,17 @@
+import {dictate} from './dictate.js'
 import {pairDetail} from './comparison.js'
 import {retestNotes} from './practice.js'
 import {el,btn,primary,line,row,p,title,note,copy,time,tag,short,tab,link,select,field,input,wrap,disclose,empty,say,external,download} from './dom.js'
 import {roster,role,names,rooms,skill,skills,statuses,providerName,active,latest,unique,memoryAvailable,suggestTeam,focusOf,commonInputs,safeURL} from '../shared/catalog.js'
 import {teamPicker} from './people.js'
-const channel=s=>s.providers.find(p=>p.ready)?.name||'codex'
-const providers=(s,local)=>[...(local?[['local','本机工具 · 不调用模型']]:[]),...s.providers.map(a=>[a.name,providerName[a.name]+(a.ready?' · 本机已登录':' · 需登录')])]
+const channel=s=>s.providers.find(p=>p.ready&&p.name==='qwen')?.name||s.providers.find(p=>p.ready)?.name||'codex'
+const providers=(s,local)=>[...(local?[['local','本机工具 · 不调用模型']]:[]),...s.providers.map(a=>[a.name,providerName[a.name]+(a.name==='qwen'?(a.ready?' · 离线可用':' · 未就绪'):(a.ready?' · 外部服务':' · 需登录'))])]
 const tagFor=j=>tag(statuses[j.status],j.status==='blocked'?'warn':j.status==='ready'?'warm':'')
 const peer=(s,id)=>role(id,s.guests)
 const label=(s,id)=>peer(s,id)?.name||'离岛成员'
 const minutes=t=>Math.max(0,Math.round(t/100)/10)+' 秒'
 const readyCall=(s,a)=>!s.settings.paused&&(a.provider==='local'||s.providers.some(p=>p.name===a.provider&&p.ready))
-const checkFail=(c,s,a)=>s.settings.paused?line('当前已暂停','在设置里恢复接单',()=>c.open('settings')):!readyCall(s,a)?line('通道暂不可用','请检查本机登录或切换执行方式。',()=>c.open('channels')):null
+const checkFail=(c,s,a)=>s.settings.paused?line('当前已暂停','在设置里恢复接单',()=>c.open('settings')):!readyCall(s,a)?line('通道暂不可用','请检查是否已就绪或切换执行方式。',()=>c.open('channels')):null
 function memoryChoice(s,a){
  const folder=s.projects?.find(p=>p.id===a.projectId||a.id&&p.id===s.jobs.find(j=>j.id===a.id)?.originFolder&&p.tasks.includes(a.id))
  const available=s.memories.filter(m=>memoryAvailable(m,a.owner,a.team,a.id,Date.now(),folder))
@@ -44,7 +45,7 @@ function previewButton(c,a,caption){
   c.open('preview',{preview,payload,origin:a})
  },'arrow')
 }
-function preview(c,{preview:v,payload:b,origin}){
+function preview(c,{preview:v,payload:b,origin,fromIsland=false}){
  const s=c.state(),local=b.provider==='local'
  c.render(local?'确认这份委托':'检查发送内容',row(tag(providerName[b.provider]),tag(local?'本机完成':v.prompts.length+' 次模型调用','warm')),
  v.demo&&wrap('callout',el('b','演练委托'),note('这份示例和后续稿不计入正式交付和组织协作。选用文字通道仍会实际调用模型。'),
@@ -59,6 +60,7 @@ function preview(c,{preview:v,payload:b,origin}){
  b.projectId&&note('本机项目夹　'+(s.projects||[]).find(p=>p.id===b.projectId)?.name),
  p(b.title),note('交给 '+names(b.team,s.guests)),
  local?wrap('tinted',p(b.goal),note('只在这台电脑执行。执行完成后请亲自核对。')):
+ b.provider==='qwen'?wrap('tinted',p('只在这台 Mac 上运行千问。每位成员计一次正式模型调用，不产生外部费用。'),note('小模型可能出错。每份输入包含岗位提示，总长不超过 4800 字。')):
  wrap('callout',p('仅在你按下发送后，预览文字才会交给 '+providerName[b.provider]+' 的模型服务处理。'),note('客户端会附带自己的系统上下文。下列各角色共用同一客户端。每次执行消耗账户额度，价格依账户而定。')),
  v.feedback&&p('修改要求　'+v.feedback),
  local&&b.context&&disclose('查看本机材料',copy(b.context)),
@@ -70,7 +72,7 @@ function preview(c,{preview:v,payload:b,origin}){
   if(origin)origin.sent=true
   if(b.type==='chat')c.first('chat',{id:b.owner,provider:b.provider})
   else c.first('detail',{id})
- }),btn('返回修改',c.pop)))
+ }),btn(fromIsland?'回到对话':'返回修改',fromIsland?()=>c.talk():c.pop)))
 }
 function compose(c,a){
  const s=c.state()
@@ -275,6 +277,7 @@ function detail(c,a){
  if(j.type==='chat')return chat(c,{id:j.owner,provider:j.provider})
  const v=j.versions.find(r=>r.n===a.n)||latest(j),isLatest=v===latest(j)
  const checkin=s.checkins?.find(r=>r.job===j.id)
+ const fromIsland=v.n===1&&s.islandUsage?.some(u=>u.job===j.id)
  const stale=a.editingN&&(a.editingN!==j.versions.length||a.editingStatus!==j.status)
  const g=j.trial&&peer(s,j.owner)
  const activation=g&&isLatest&&j.status==='accepted'&&g.status==='trial'&&!j.demo&&wrap('tinted',el('b',g.name+' · 试岗已采纳'),p(g.role),note(g.goal),
@@ -293,9 +296,10 @@ function detail(c,a){
  disclose('材料与标准',p(v.brief.goal),copy(v.brief.context||'未附文字材料'),note('参与　'+names(j.team,s.guests)),v.feedback&&p('修改要求　'+v.feedback)),
  j.type==='round'&&isLatest&&line(c.flat()?'逐席查看意见':'去议事厅看发言','对照初判、各人独立回答和最终决策',()=>c.council(j.id),'next','people'),
  v.brief.prior&&disclose('我的初判 · 未发送',copy(v.brief.prior)),
- j.team.length>1&&disclose('这几份意见有多独立？',p(commonInputs(j,v)),j.provider!=='local'&&note('每人先看同一份材料，互相看不到还没交回的意见。'),...j.team.map(id=>note(label(s,id)+' · '+(j.provider==='local'?peer(s,id)?.role:focusOf(id,s.guests))))),
+ j.team.length>1&&(fromIsland?disclose('这次接力是怎么做的？',note('按实际交接顺序列出查资料、执笔和复核。发言岗位共用本机千问，后说话的伙伴可以看到前一位的建议。')):disclose('这几份意见有多独立？',p(commonInputs(j,v)),j.provider!=='local'&&note('每人先看同一份材料，互相看不到还没交回的意见。'),...j.team.map(id=>note(label(s,id)+' · '+(j.provider==='local'?peer(s,id)?.role:focusOf(id,s.guests)))))),
  !v.output&&v.steps.length>0&&wrap('callout',el('b','部分交付 · '+v.steps.length+' / '+j.team.length),p('尚未交回　'+names(j.team.filter(id=>!v.steps.some(t=>t.actor===id)),s.guests)),v.error&&v.actor&&note('中断岗位　'+label(s,v.actor)),note('展开已交回的步骤查看原文。未完成的整稿无法采纳。')),
  v.output&&row(title('交付内容'),link('朗读',()=>c.open('speak',{text:v.output}))),v.output&&copy(v.output),
+ v.output&&!v.flags?.length&&!j.trial&&!j.demo&&c.canTalk?.()&&row(btn('带回岛上聊',()=>c.bring(j.id,v.n),'secondary','chat'),note('带上这一稿，亲自说想改哪里。')),
  v.check&&wrap(v.flags?.length?'callout':'tinted',el('b','本机核对'),p(v.check)),
  v.sources.length>0&&title('原始出处'),...v.sources.map((x,i)=>citationBox(c,x,i)),
  v.steps.length>0&&title('实际交接'),
@@ -377,7 +381,7 @@ function chat(c,a){
  !last&&wrap('tinted',el('b','适合问这个岗位'),p(r.question||r.goal)),
  history.length>1&&disclose('之前的 '+(history.length-1)+' 轮',...history.slice(1).map(show)),
  field('实际通道',select(providers(s,false),a.provider,v=>{a.provider=v;c.repaint()})),checkFail(c,s,a),
- field('本轮消息',msg),a.history.length&&note('已选择 '+a.history.length+' 轮作为上下文。'),memoryChoice(s,a),
+ field('本轮消息',msg),dictate(c,msg),a.history.length&&note('已选择 '+a.history.length+' 轮作为上下文。'),memoryChoice(s,a),
  row(send,link('通道说明',()=>c.open('channels'))))
 }
 function skillsPage(c){

@@ -2,6 +2,10 @@ import {recheck} from './src/eval/replay.mjs'
 import {createVisits} from './src/visit/server.mjs'
 import {createRelay} from './src/device/index.js'
 import {speech} from './src/bridge/voice.js'
+import {dictationStatus,dictateLocally} from './src/bridge/dictation.js'
+import {generate,stopQwen,localProbe} from './src/bridge/qwen.js'
+import {makeIsland} from './src/island/mind.js'
+import {TextServiceError,probe} from './src/bridge/text.js'
 import http from 'node:http'
 import {readFileSync as read, writeFileSync as write,existsSync,mkdirSync} from 'node:fs'
 import {randomBytes,timingSafeEqual} from 'node:crypto'
@@ -10,9 +14,8 @@ import {resolve,join} from 'node:path'
 import {createLibrary} from './src/library/index.js'
 import {readWorkLinks} from './src/library/links.mjs'
 import {createEngine} from './src/runtime/engine.js'
-import {openStore,backup,must,string,plain} from './src/runtime/store.js'
-import {dayKey} from './src/shared/catalog.js'
-import {probe} from './src/bridge/text.js'
+import {openStore,backup,must,string,plain,InputError} from './src/runtime/store.js'
+import {dayKey,textProviders} from './src/shared/catalog.js'
 const root=fileURLToPath(new URL('.',import.meta.url))
 export const portNumber=47826
 const readJSON=(name,empty)=>existsSync(name)?JSON.parse(read(name,'utf8')):empty
@@ -44,7 +47,7 @@ async function parse(req,limit){
  must(plain(body),'请求内容不符合要求')
  return body
 }
-export async function serve({port=portNumber,folder=join(root,'local'),dir=join(root,'dist'),key=installKey(folder),library=createLibrary(readJSON(join(root,'local/library.json'),[])),history=makeHistory(readJSON(join(root,'local/history.json'),{})),model,providers}={}){
+export async function serve({port=portNumber,folder=join(root,'local'),dir=join(root,'dist'),key=installKey(folder),library=createLibrary(readJSON(join(root,'local/library.json'),[])),history=makeHistory(readJSON(join(root,'local/history.json'),{})),model,providers,islandModel}={}){
  const pages=new Map([['/',['index.html','text/html']],['/app.js',['app.js','text/javascript']],['/app.css',['app.css','text/css']],['/plan',['plan.html','text/html']],['/fallback.webp',['fallback.webp','image/webp']],['/favicon.svg',['favicon.svg','image/svg+xml']]])
  for(let i=0;i<6;i++)pages.set('/face-'+i+'.png',['face-'+i+'.png','image/png'])
  for(let n of ['shore','waltz'])pages.set('/'+n+'.mp3',[n+'.mp3','audio/mpeg'])
@@ -52,12 +55,12 @@ export async function serve({port=portNumber,folder=join(root,'local'),dir=join(
  const workFor=readWorkLinks()
  const visits=createVisits(dir)
  const tickets=new Map(),readings=new Set()
- let origin,store,engine,probing,relay,closing=false
+ let origin,store,engine,probing,relay,island,closing=false
  const devices=()=>relay??=createRelay({folder:join(folder,'device'),getState:()=>store.state})
- let channels=providers||['codex','claude'].map(name=>({name,ready:false,reason:'核对客户端中'}))
+ let channels=providers||textProviders.map(name=>({name,ready:false,reason:'核对客户端中'}))
  function check(){
   if(providers)return Promise.resolve(providers)
-  if(!probing)probing=Promise.all(['codex','claude'].map(probe)).then(a=>{channels.splice(0,channels.length,...a.map(x=>({...x,checkedAt:Date.now()})));return channels}).finally(()=>{probing=null})
+  if(!probing)probing=Promise.all(textProviders.map(probe)).then(a=>{channels.splice(0,channels.length,...a.map(x=>({...x,checkedAt:Date.now()})));return channels}).finally(()=>{probing=null})
   return probing
  }
  const server=http.createServer({requestTimeout:30000,headersTimeout:10000},async(req,res)=>{
@@ -66,7 +69,7 @@ export async function serve({port=portNumber,folder=join(root,'local'),dir=join(
    res.setHeader('X-Content-Type-Options','nosniff')
    res.setHeader('Referrer-Policy','no-referrer')
    res.setHeader('X-Frame-Options','DENY')
-   res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()')
+   res.setHeader('Permissions-Policy','camera=(), microphone='+(req.url==='/'&&dictationStatus().ready?'(self)':'()')+', geolocation=()')
    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'"+(req.url==='/plan'?" 'unsafe-inline'":"")+"; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
    must(origin&&'http://'+req.headers.host===origin,'仅限本机地址',403)
    const {pathname:path,searchParams:params}=new URL(req.url,origin)
@@ -108,6 +111,7 @@ export async function serve({port=portNumber,folder=join(root,'local'),dir=join(
    must(engine,'正在加载本地存档',503)
    const route=path.slice(5)
    if(req.method==='GET'){
+    if(route==='dictation')return reply(res,200,dictationStatus())
     if(route==='visit')return reply(res,200,visits.info())
     if(route==='relay')return reply(res,200,devices().list())
     if(route==='device-kit'){
@@ -137,8 +141,32 @@ export async function serve({port=portNumber,folder=join(root,'local'),dir=join(
     must(false,'无此查询',404)
    }
    must(req.method==='POST'&&req.headers.origin===origin,'仅允许同源提交',403)
-   const body=await parse(req,['inspect','restore'].includes(route)?50*1024*1024:190000)
+   const body=await parse(req,['inspect','restore'].includes(route)?50*1024*1024:route==='dictation'?855000:190000)
    must(!closing,'服务正在关闭',503)
+   if(route==='island-talk'){
+    must(!params.size,'请只发送本轮问题')
+    const controller=new AbortController()
+    const send=data=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(data)+'\n')}
+    res.writeHead(200,{'Content-Type':'application/x-ndjson; charset=utf-8'})
+    const abort=()=>controller.abort()
+    res.once('close',abort);readings.add(controller)
+    try{
+     const result=await island.speak(body,controller.signal,send)
+     send({kind:'answer',result})
+    }catch(err){
+     const message=err instanceof InputError||err instanceof TextServiceError?err.message:'这轮对话没有完成。没有发送到外部服务。'
+     send({kind:'error',message})
+    }finally{
+     readings.delete(controller)
+     if(!res.destroyed)res.end()
+    }
+    return
+   }
+   if(['island-bring','island-approve','island-keep','island-forget'].includes(route))must(!params.size,'只接收本次岛上对话编号')
+   if(route==='island-bring')return reply(res,200,island.bring(body))
+   if(route==='island-approve')return reply(res,200,{result:island.approve(body),state:engine.getState()})
+   if(route==='island-keep')return reply(res,200,{result:island.keep(body),state:engine.getState()})
+   if(route==='island-forget')return reply(res,200,island.forget(body))
    if(route==='shelf-probe'){
     must(!Object.keys(body).length&&!params.size,'书架自检只接受固定试题')
     const {probeShelf}=await import('./src/library/probe.mjs')
@@ -158,6 +186,14 @@ export async function serve({port=portNumber,folder=join(root,'local'),dir=join(
     const result=body.action==='begin'?await visits.begin(body.place):visits.revoke(body.id)
     return reply(res,200,{result,state:engine.getState()})
    }
+   if(route==='dictation'){
+    must(!params.size,'请使用本机语音输入')
+    const controller=new AbortController()
+    res.once('close',()=>controller.abort())
+    readings.add(controller)
+    try{return reply(res,200,await dictateLocally(body,controller.signal))}
+    finally{readings.delete(controller)}
+   }
    if(route==='voice'){
     const controller=new AbortController()
     res.once('close',()=>controller.abort())
@@ -166,7 +202,7 @@ export async function serve({port=portNumber,folder=join(root,'local'),dir=join(
     finally{readings.delete(controller)}
    }
    if(route==='stop'){
-    must(!store.state.jobs.some(j=>['queued','running'].includes(j.status)),'请先在设置中暂停接单，或等所有任务完成。',409)
+    must(!island.working&&!store.state.jobs.some(j=>['queued','running'].includes(j.status)),'请先在设置中暂停接单，或等所有任务完成。',409)
     reply(res,200,{stopped:true})
     close()
     return
@@ -176,7 +212,9 @@ export async function serve({port=portNumber,folder=join(root,'local'),dir=join(
     return reply(res,200,{result,state:engine.getState()})
    }
    if(route==='probe')await check()
+   const epoch=store.islandEpoch
    const result=route==='probe'?null:engine.action(route,body)
+   if(store.islandEpoch!==epoch)island.clear()
    return reply(res,200,{result:result??null,state:engine.getState()})
   }catch(e){
    if(res.headersSent||res.destroyed)return
@@ -189,12 +227,15 @@ export async function serve({port=portNumber,folder=join(root,'local'),dir=join(
  try{
   store=openStore(join(folder,'island.sqlite'))
   engine=createEngine({store,library,model,providers:channels,benchmarks:readJSON(join(root,'src/eval/report.json'),{}).cases||[]})
+  island=makeIsland({engine,library,infer:islandModel||generate,
+   available:()=>channels.some(c=>c.name==='qwen'&&c.ready)&&
+     (!!islandModel||(!providers&&!model&&localProbe().ready))})
   await check()
  }catch(e){server.close();throw e}
  function close(){
   if(closing)return
   closing=true;for(const r of readings)r.abort()
-  visits.close();relay?.close();engine.shutdown();server.close();server.closeIdleConnections();store.close()
+  island?.clear();visits.close();relay?.close();engine.shutdown();if(!providers)stopQwen();server.close();server.closeIdleConnections();store.close()
  }
  return {origin,key,close,store,engine}
 }

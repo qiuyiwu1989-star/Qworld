@@ -23,7 +23,7 @@ const shape=(value,keys)=>value && typeof value==='object' && !Array.isArray(val
 // Match the source manifest used in snapshots.mjs. File names are constants,
 // never taken from the request, the saved selection, or even report metadata.
 const sources=['src/runtime/work.js','src/runtime/engine.js','src/runtime/store.js',
-  'src/shared/catalog.js','src/runtime/roster.js']
+  'src/shared/catalog.js','src/runtime/roster.js','src/runtime/island-turn.js']
 const digest=value=>createHash('sha256').update(value).digest('hex')
 const fingerprint=files=>digest(JSON.stringify(files.map(path=>[path,readFileSync(new URL('../../'+path,import.meta.url),'utf8')])))
 function checkBuild(body) {

@@ -1,10 +1,15 @@
-// Curate only reviewed screenshots from the isolated empty state or the synthetic crew walkthrough.
+// Only curate reviewed footage from an isolated island, with no access to personal work.
 import {copyFileSync,readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 process.umask(0o077)
 process.chdir(fileURLToPath(new URL('..',import.meta.url)))
 const pages=[
- ['island-spring','风铃岛','先认识一个伙伴','点地面走过去，也可以直接点居民的名字。试着问范德最近在整理什么，或邀他一起去海边。','岛民 → 范德 → 一起散步','03'],
+ ['island-spring','风铃岛','先认识一个伙伴','点地面走过去，或直接点居民的名字。可以先和他聊几句，点对话里的头像就能看分工。','点伙伴的名字 → 看分工','03'],
+ ['real-meet','当面聊','见面就说想做的事','“下周要讲 AI 教育，先请范德从我的书里找依据，Claude 写一个让学生主动提问的开场，再让 Kimi 挑错。”这段实操就从这句话开始。','点伙伴的名字，或按 / 键开口','05'],
+ ['real-mail','等回信','去海边走走，等一封回信','伙伴忙的时候可以继续逛。Kimi 的名签旁亮起「回信」，点下方「有回信」就能回到这次谈话。','我去逛逛，等你回信 → 有回信','19'],
+ ['real-team','一起做','初稿里还有什么没想到','Claude 想让学生和同桌交换问题。Kimi 提醒，有的孩子怕问得笨，可能把最困惑的那句话藏起来。两位伙伴这次都用本机千问。','先读两份意见 → 看出处','25'],
+ ['real-proof','查原文','回到书里核对','范德找到了《AI 教育》里孩子跟 AI 说“我没想法”的那一段。先读上下文，再判断它能不能支持今天的做法。','看出处 → 在书架里看','31'],
+ ['real-reply','当面改稿','这次让孩子自己决定','你说“先匿名写，愿意的人再分享”。执笔人把新要求放进一句能直接念的开场白。分别收下两稿，就能再回去看这次修改。','接着聊 → 收进手帐 → 打开这一稿','28'],
  ['journey-webkit-gathered','广场集合','带着问题来见面','广场上能集合六位常住伙伴。选几位搭档，看看每个人关注的问题。单纯集合不会调用模型。','岛民 → 组建小队 → 广场集合','23'],
  ['island-search','红枫书屋','为一堂课找例子','搜“自主提问”。没有整句时，会标出实际命中的关键词。打开章节核对上下文，再选择要交给谁的材料。','书架 → 书章 → 交给范德核对','10'],
  ['journey-webkit-council','议事厅','让不同意见都留下来','先写一份自己的判断。每位伙伴分别回答，初判只留在你的手帐。点击桌旁的成员，回看每一席的发言。','手帐 → 议事厅 → 开圆桌','27'],
@@ -23,6 +28,7 @@ for(const [src,name] of pages){
  if(!existsSync('local/'+src+'.png'))throw Error('缺少隔离预览 '+src)
  copyFileSync('local/'+src+'.png','预览/'+name+'.png')
 }
+if(existsSync('local/lesson.mp4'))copyFileSync('local/lesson.mp4','预览/跟伙伴做一件事.mp4')
 copyFileSync('src/interface/favicon.svg','预览/岛屿.svg')
 const html=readFileSync('src/guide/index.html','utf8').replace('/* PLACES */[]',JSON.stringify(pages.map(p=>p.slice(1))).replaceAll('<','\\u003c'))
 writeFileSync('预览/上岛图鉴.html',html)

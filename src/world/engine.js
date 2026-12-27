@@ -9,6 +9,7 @@ import {bot} from './town-bot.js'
 import {traveller} from './traveller.js'
 import {navigation,distance,travel,turn,placeMarks} from './navigation.js'
 import {plazaGuests,plazaParty,meetingSpot,plazaMarks} from './plaza.js'
+import {createDialogue} from './dialogue.js'
 
 const {PI,sin,cos,hypot}=Math,vec=(...v)=>new T.Vector3(...v)
 const clamp=T.MathUtils.clamp,up=vec(0,1,0)
@@ -70,10 +71,12 @@ export function createWorld({canvas,labels,emit,snapshot}){
  let indoor=cabin,agendaId=null,weather='clear',hour=12
  const free=island.free,route=navigation(free),center=island.center
  const {hero,feet}=traveller(world);shadow(hero)
+ let dialogue
  const focus=center.clone(),h=hero.position
  const keys=new Set(),ray=new T.Raycaster(),plane=new T.Plane(up,0)
  let mode='island',previousMode='island',last=0,t=0,angle=0,view=0,lens=1,zoom=1,pitch=-.21,w=1,height=1,cam=ortho
  let buddy=-1,party=[],near=-1,room='',marks=[],panel=false,returning=false,direct=null,drag=null,touch=new Map(),pinch=0,muted=false,options={},optKey='',previousClimate=''
+ let speaking='',turnBadge=''
  let steps=[],pending=null,stride=0,heroWalk=0,moveTime=0,heading={value:0},busy=[],work=[],handle,stopped=false,started=false
  const ring=new T.Mesh(new T.RingGeometry(.24,.34,36),new T.MeshBasicMaterial({color:0xfff6c5,side:T.DoubleSide}))
  ring.rotation.x=-PI/2;ring.visible=false;world.add(ring)
@@ -101,7 +104,7 @@ export function createWorld({canvas,labels,emit,snapshot}){
  const plaza=plazaGuests({world,island,labels,paths,label,tether,shadow,select:selectGuest})
  let people=characters,places=[...characters,...landmarks]
  function selectGuest(id){
-  if(!stopped&&!room&&!panel&&plaza.visitors.some(g=>g.id===id))emit('action','plaza-guest-'+id)
+  if(!stopped&&!room&&!panel&&!dialogue?.target&&plaza.visitors.some(g=>g.id===id))emit('action','plaza-guest-'+id)
  }
  function setParty(ids,refresh=false){
   party=plazaParty(ids,snapshot,refresh)
@@ -149,16 +152,50 @@ export function createWorld({canvas,labels,emit,snapshot}){
    if(room&&indoor!==sea)enter(room);else if(room)sea.update?.(options)
   }
   work=characters.map(({id})=>responsibility(s,id))
+  showWork()
+ }
+ // A conversation is never inserted as a fake journal job. Its temporary
+ // badge overrides the visible badge only while the user is away.
+ function markDialogue(id='',badge=''){
+  if(speaking===id&&turnBadge===badge)return
+  speaking=id;turnBadge=badge
+  showWork()
+ }
+ function showWork(){
   busy=work.map(x=>x.busy)
   for(const {i,b,state,id} of characters){
-   const {job,badge:status}=work[i]
-   state.textContent=status;b.classList.toggle('hasWork',!!job)
+   const {job,badge}=work[i]
+   const temporary=id===speaking&&turnBadge
+   const status=temporary||badge
+   if(temporary)busy[i]=turnBadge!=='回信'
+   if(state.textContent!==status)state.textContent=status
+   b.classList.toggle('hasWork',!!(job||temporary))
    b.classList.toggle('working',!!busy[i]);b.setAttribute('aria-label','拜访'+roster[i].name+(status?' · '+status:''))
+   b.title=temporary?roster[i].name+' · '+status+'。点这里接着聊。':'点名签或角色拜访 '+roster[i].name
   }
  }
  config(snapshot)
  function stopMove(){steps=[];pending=null;ring.visible=false;keys.clear()}
+ let restoreRing=false
+ function converse(id,phase='listen',cover){
+  if(stopped||room)return false
+  const actor=characters.find(a=>a.id===id)||null
+  if(actor&&!dialogue?.target){
+   panel=false;direct=null;returning=false
+   restoreRing=ring.visible;ring.visible=false
+   keys.clear();touch.clear();pinch=0;drag=null
+   heroWalk=0;feet.forEach(f=>f.rotation.x=0)
+   h.y=island.groundY(h)
+   visibleNames=[];paths.style.display='none'
+   for(const {b} of places)b.hidden=true
+  }
+  if(!actor&&dialogue?.target)ring.visible=restoreRing&&steps.length>0
+  if(actor)dialogue??=createDialogue(world,island,hero)
+  dialogue?.set(actor,phase,cover)
+  return !!actor
+ }
  function setPanel(open,id){
+  if(open&&dialogue?.target)converse(null)
   panel=open
   if(open)stopMove()
   // The portrait camera points across the island. Keep its labels put away
@@ -175,7 +212,7 @@ export function createWorld({canvas,labels,emit,snapshot}){
   }
  }
  function visit(i){
-  if(!roster[i])return
+  if(!roster[i]||dialogue?.target)return
   emit('dismiss')
   if(room)leave()
   const pos=characters[i].m.position,target=pos.clone().sub(h);target.y=0
@@ -184,11 +221,23 @@ export function createWorld({canvas,labels,emit,snapshot}){
   go(free(stand)?stand:pos,{type:'resident',i},false)
   emit('notice','正在去找 '+roster[i].name)
  }
+ function nearestResident(){
+  if(room)leave()
+  const choice=characters.reduce((best,a)=>distance(h,a.m.position)<distance(h,best.m.position)?a:best)
+  visit(choice.i)
+ }
+ function approach(i){
+  if(!Number.isInteger(i)||!island.houses[i])return
+  emit('dismiss');if(room)leave()
+  go(island.houses[i].door)
+ }
  function goBuilding(i){
+  if(dialogue?.target)return
   emit('dismiss');if(room)leave()
   go(i===6?island.homeDoor:island.houses[i].door,{type:'house',i})
  }
  function sail(){
+  if(dialogue?.target)return
   emit('dismiss');if(room)leave()
   go(island.dock,{type:'boat'})
  }
@@ -217,6 +266,7 @@ export function createWorld({canvas,labels,emit,snapshot}){
   return b
  }
  function enter(key){
+  dialogue?.clear()
   stopMove();direct=null
   indoor.leave();indoor=key==='council'?hall:['makers','reading','memories'].includes(key)?sea:cabin
   if(!indoor.enter(key,options))return
@@ -239,22 +289,26 @@ export function createWorld({canvas,labels,emit,snapshot}){
   emit('notice',index<0?'伙伴已返回小屋':'和 '+roster[index].name+' 一起去栈桥看海吧')
  }
  function reset(){
+  if(dialogue?.target)return
   if(room)leave()
   mode=previousMode='island';angle=0;zoom=1;pitch=-.21
   emit('view',mode)
  }
  function changeMode(next){
+  if(dialogue?.target)return
   if(room)leave()
   previousMode=mode=next
   if(mode==='island')reset()
   else{if(mode==='follow')zoom=1.65;else zoom=1;emit('view',mode)}
  }
  function magnify(f){
+  if(dialogue?.target)return
   if(mode==='first'){eyes.fov=clamp(eyes.fov/f,48,84);eyes.updateProjectionMatrix();return}
   zoom=clamp(zoom*f,.67,3)
   if(mode==='island'&&zoom>1.05){mode=previousMode='follow';emit('view',mode)}
  }
  function hit(x,y){
+  if(dialogue?.target)return
   if(room){indoor.pick(x,y);return}
   ray.setFromCamera({x:x/w*2-1,y:1-y/height*2},cam)
   const result=ray.intersectObjects(people.map(c=>c.m),true)[0]
@@ -283,7 +337,7 @@ export function createWorld({canvas,labels,emit,snapshot}){
   const r=canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]
  }
  canvas.onpointerdown=e=>{
-  if(e.button!==0)return
+  if(e.button!==0||dialogue?.target)return
   if(panel){emit('dismiss');return}
   canvas.setPointerCapture(e.pointerId)
   const [x,y]=pointer(e);touch.set(e.pointerId,[x,y])
@@ -311,7 +365,7 @@ export function createWorld({canvas,labels,emit,snapshot}){
  }
  canvas.onwheel=e=>{e.preventDefault();if(!room&&!panel)magnify(Math.exp(clamp(-e.deltaY*.0014,-.33,.33)))}
  const keydown=e=>{
-  if(panel||e.altKey||e.ctrlKey||e.metaKey||e.target.closest('input,textarea,select,[contenteditable]'))return
+  if(dialogue?.target||panel||e.altKey||e.ctrlKey||e.metaKey||e.target.closest('input,textarea,select,[contenteditable]'))return
   const k=e.key.toLowerCase()
   if(room){if(k==='escape'){leave();return}if(indoor!==sea)return}
   if(!room&&k==='e'&&near>=0){visit(near);return}
@@ -346,6 +400,9 @@ export function createWorld({canvas,labels,emit,snapshot}){
    if(dest?.type==='house')enter(dest.i===6?'home':rooms[dest.i])
    if(dest?.type==='boat')emit('action','voyage')
   }
+  // Arriving at a resident may have entered dialogue synchronously. Keep
+  // the neutral feet and body pose instead of starting one last stride.
+  if(dialogue?.target)return
   if(buddy>=0&&h.z>13&&!snapshot.settings.stamps.includes(roster[buddy].id)&&distance(characters[buddy].m.position,h)<2.55)emit('stamp',buddy)
   heroWalk+=((dist>.0001?1:0)-heroWalk)*(1-Math.exp(-dt*14))
   stride+=dist*2.36
@@ -358,6 +415,11 @@ export function createWorld({canvas,labels,emit,snapshot}){
   let closest=1.95,nearest=-1
   for(const a of characters){
    const {i,m}=a,p=m.position
+   if(dialogue?.target===a){
+    dialogue.rest(dt,t,muted,busy[i])
+    if(distance(p,h)<closest){closest=distance(p,h);nearest=i}
+    continue
+   }
    const duty=work[i].priority,follow=buddy===i&&!duty,meeting=party.includes(i)&&party.length>0&&!duty
    const watching=direct===a||pending?.type==='resident'&&pending.i===i
    const atHome=island.hubs[i]
@@ -433,7 +495,7 @@ export function createWorld({canvas,labels,emit,snapshot}){
   island.focus?.(hero.visible?h:cam.position)
  }
  function showMarks(dt){
-  const outside=!panel&&!room&&!returning
+  const outside=!panel&&!room&&!returning&&!dialogue?.visible
   paths.style.display=outside?'':'none'
   visibleNames=[]
   if(!outside){
@@ -528,7 +590,7 @@ export function createWorld({canvas,labels,emit,snapshot}){
    // A mobile orientation change may arrive before ResizeObserver. Never
    // project one frame into the previous CSS viewport.
    resize()
-   if(!room){movePlayer(dt);moveResidents(dt)}
+   if(!room){if(!dialogue?.target)movePlayer(dt);moveResidents(dt)}
    if(room){
     if(indoor===sea&&keys.size){
      const bit=(a,b)=>Number(keys.has(a)||keys.has(b))
@@ -536,18 +598,22 @@ export function createWorld({canvas,labels,emit,snapshot}){
     }
     indoor.tick(t,dt)
    }
-   else{camera(dt);plaza.face(cam,t,cam===eyes);island.tick(t,dt);renderer.render(world,cam)}
+   else{
+    camera(dt);plaza.face(cam,t,cam===eyes);island.tick(t,dt)
+    if(dialogue?.visible)dialogue.draw(renderer,cam,people,dt,t,muted,w/height)
+    else renderer.render(world,cam)
+   }
    showMarks(dt)
    if(!started){started=true;emit('ready')}
   }catch(e){console.error(e.message);stop();emit('fallback')}
  }
  function stop(){
   stopped=true;cancelAnimationFrame(handle);observer.disconnect();removeEventListener('keydown',keydown)
-  setParty([]);indoor.dispose();island.dispose();renderer.dispose();labels.replaceChildren()
+  setParty([]);dialogue?.dispose();indoor.dispose();island.dispose();renderer.dispose();labels.replaceChildren()
  }
  canvas.addEventListener('webglcontextlost',()=>{stop();emit('fallback')},{once:true})
  handle=requestAnimationFrame(frame)
- return {config,reset,agenda,visit,goBuilding,sail,enter,leave,changeMode,magnify,setPanel,gather,accompany,stop,
+ return {config,markDialogue,reset,agenda,visit,nearestResident,approach,goBuilding,sail,enter,leave,changeMode,magnify,setPanel,converse,gather,accompany,stop,
   // CSS pixels relative to the canvas, matching hit() and the actual buttons.
   names:()=>visibleNames.map(p=>({...p})),
   get agendaId(){return agendaId},get companion(){return buddy},get party(){return party},get room(){return room},get mode(){return mode},

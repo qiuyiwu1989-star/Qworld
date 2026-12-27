@@ -49,7 +49,8 @@ function resident(c,{id}){
  const proof=r.qualification&&jobs.find(j=>j.id===r.qualification.job)
  const doing=jobs.find(j=>active(j.status)||['ready','changes','blocked'].includes(j.status))
  c.render(r.name+' · '+r.role,row(portrait(i),wrap('grow',p(r.description||r.goal))),
- row(primary('聊一聊',()=>c.open('chat',{id}),'chat'),btn(i<0?r.status==='trial'?'发起试做':'交办任务':'交办 · '+skill(skillId).label,()=>c.open('compose',{skill:skillId,owner:id}),'secondary','paper')),
+ row(i>=0&&c.canTalk?.()?primary('当面聊聊',()=>c.talk(id),'chat'):primary('聊一聊',()=>c.open('chat',{id}),'chat'),btn(i<0?r.status==='trial'?'发起试做':'交办任务':'交办 · '+skill(skillId).label,()=>c.open('compose',{skill:skillId,owner:id}),'secondary','paper')),
+ i>=0&&c.canTalk?.()&&link('选通道或看往期对话',()=>c.open('chat',{id})),
  i>=0&&row(!c.flat()&&btn(buddy?'结束同行':'一起散步',()=>{c.world().accompany(buddy?-1:i);c.interaction()}),btn('进'+r.home,()=>c.roomOpen(rooms[i])),joinButton()),
  i<0&&r.status==='active'&&wrap('tinted',el('b','文字岗位 · 已转正'),note('加入小队后，到广场集合就能见到这位手帐伙伴。也可以请他参加圆桌或负责项目。'),
   row(joinButton(),btn('以此岗位新建项目',()=>c.open('projectEdit',{lead:id,team:[id]})),link('选已有项目',()=>c.open('projects')))),
@@ -82,7 +83,7 @@ function team(c,a){
 }
 function guests(c,a){
  const s=c.state()
- c.render('登记与试岗',note('给长期职责安排一个文字岗位。登记后可在本机选择已登录的文字通道试做，不能据此访问外部账户。'),
+ c.render('登记与试岗',note('给长期职责安排一个文字岗位。登记后可在本机选择可用的文字通道试做，不能据此访问外部账户。'),
  field('昵称',input(a.name,'例如，阿榆',v=>a.name=v,0,18)),
  field('岗位',input(a.role,'写明长期负责的工作',v=>a.role=v,0,50)),
  field('试岗交付标准',input(a.goal,'规定能由人核对的成果和边界',v=>a.goal=v,3,500)),
@@ -149,21 +150,21 @@ async function network(c){
 }
 function channels(c){
  const s=c.state()
- c.render('通道与身份',note('岛上岗位负责分工，实际执行由以下工具和已登录客户端完成。六个历史账户均未单独绑定。'),
+ c.render('通道与身份',note('岛上岗位负责分工，实际执行由本机工具或所选模型完成。六个历史账户均未单独绑定。'),
  title('本机工具'),p('公开资料索引、清单差异、内容规则、JSON 检查和引用验证。无需模型。'),
  ...s.providers.map(a=>{
   const jobs=s.jobs.filter(j=>j.provider===a.name)
   const ongoing=jobs.some(j=>j.status==='running')
   const done=jobs.flatMap(j=>j.versions.flatMap(v=>v.steps)).sort((x,y)=>y.at-x.at)[0]
   const fail=jobs.flatMap(j=>j.versions).filter(v=>v.status==='blocked').sort((x,y)=>y.ended-x.ended)[0]
-  return wrap('break',row(el('b',providerName[a.name]),tag(ongoing?'忙碌':a.ready?'已登录':a.installed?'已安装，未就绪':'未安装',a.ready?'':'warm')),
+  return wrap('break',row(el('b',providerName[a.name]),tag(ongoing?'忙碌':a.ready?(a.name==='qwen'?'本机就绪':'已登录'):a.installed?'已安装，未就绪':'未安装',a.ready?'':'warm')),
    note(a.reason+(a.checkedAt?' · '+time(a.checkedAt):'')),
    note(done?'最近一次成功答复　'+time(done.at):'手帐还没有成功答复记录。'),
    fail&&note('最近一次中断　'+time(fail.ended)+'　'+fail.error))
  }),
  btn('重新核对本机客户端',async()=>{await c.post('probe');c.repaint()}),
  line('同题对照','独立确认每次发送，比较文字、耗时和用量',()=>c.open('comparisons'),'next','circle'),
- title('谁会收到我的内容？'),p('选择 Codex 或 Claude 后，预览中的应用文字会交给对应本机客户端，由其模型服务处理。客户端还会提供自己的系统上下文。'),note('不提供联网搜索、任意文件操作或终端指令。Claude 客户端需自行登录和确认账户费用。'),
+ title('谁会收到我的内容？'),p('本机千问在本机离线工作。岛上对话和正式委托分开计数，不会因为离线模型不可用而自动改用外部服务。'),p('选择 Codex 或 Claude 后，预览中的应用文字会交给对应本机客户端，由其模型服务处理。客户端还会提供自己的系统上下文。'),note('不提供联网搜索、任意文件操作或终端指令。Claude 客户端需自行登录和确认账户费用。'),
  line('查看调用额度','今日 '+s.calls+' / '+s.settings.limit+' 次',()=>c.open('settings')))
 }
 export const peopleViews={people,resident,team,history,guests,archiveGraph:network,channels}

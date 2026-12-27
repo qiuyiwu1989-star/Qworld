@@ -9,6 +9,7 @@ const tour=await build({entryPoints:['src/visit/visit.js'],platform:'browser',ta
 if(Object.keys(tour.metafile.inputs).some(p=>!/^node_modules\/three\/|^src\/(visit\/visit\.js|world\/(navigation|traveller)\.js|rooms\/(kit|furniture)\.js|voyage\/[^/]+\.js)$/.test(p)))throw Error('参观窗口只能包含场景和固定文案。'+Object.keys(tour.metafile.inputs).join(','))
 writeFileSync('dist/visit.js',tour.outputFiles[0].contents)
 for(const f of files)copyFileSync('src/interface/'+f,'dist/'+f)
+writeFileSync('dist/app.css',['app','conversation'].map(name=>readFileSync('src/interface/'+name+'.css','utf8')).join('\n'))
 for(const f of ['fallback.webp',...Array.from({length:6},(_,i)=>'face-'+i+'.png')])copyFileSync('src/interface/assets/'+f,'dist/'+f)
 for(const n of ['shore','waltz'])copyFileSync('src/audio/'+n+'.mp3','dist/'+n+'.mp3')
 const result=await build({entryPoints:['src/interface/main.js'],platform:'browser',target:'es2022',bundle:true,minify:true,format:'esm',outfile:'dist/app.js',legalComments:'eof',metafile:true,write:false,logOverride:{'import-is-undefined':'error'}})

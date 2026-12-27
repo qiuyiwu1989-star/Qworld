@@ -1,8 +1,9 @@
 import {setImmediate as nextTurn} from 'node:timers/promises'
-import {roster,role,active,dayKey,latest,skill,providerName,memoryAvailable,unique,definition,pairedText} from '../shared/catalog.js'
+import {roster,role,active,dayKey,latest,skill,providerName,textProviders,memoryAvailable,unique,definition,pairedText} from '../shared/catalog.js'
 import {now,ticket,must,member,ids,string,record,plain,hash,patch,inspectBackup,deadline,fieldLimit,InputError,projectEdit,todoEdit,removeLinks,validPlanId,parentOf} from './store.js'
 import {collect,runSkill,taskPrompt,reviewDelivery,localStep,skillTitle} from './work.js'
 import {complete,TextServiceError} from '../bridge/text.js'
+import {createIslandTurns} from './island-turn.js'
 const jobBy=(s,id)=>{let j=s.jobs.find(item=>item.id===id);must(j,'没有这份委托',404);return j}
 const getRole=(s,id)=>{const r=role(id,s.guests);must(r&&r.status!=='retired','未找到该角色，或该成员已暂停');return r}
 const noActive=s=>must(!s.jobs.some(j=>active(j.status)),'先取消或等待当前工作结束',409)
@@ -12,7 +13,7 @@ function buildJob(s,raw){
  must(plain(raw))
  const type=member(raw.type||'task',['task','round','chat'])
  const name=type==='round'?'round':type==='chat'?'chat':string(raw.skill)
- const settings=skill(name),provider=member(raw.provider,['local','codex','claude'])
+ const settings=skill(name),provider=member(raw.provider,['local',...textProviders],'执行通道')
  const owner=string(raw.owner)
  const team=unique([owner,...ids(raw.team||[])])
  must(team.length<=6,'最多六人')
@@ -63,6 +64,51 @@ function makeVersion(j,feedback,sources){
  return {n:j.versions.length+1,at:now(),status:'queued',feedback,steps:[],sources,output:'',decision:'',error:'',check:'',
   brief:Object.fromEntries(userFields.map(k=>[k,structuredClone(j[k])]))}
 }
+function checkedSources(library,sources){
+ return sources.map(a=>{
+  must(plain(a)&&typeof library?.verify==='function','原稿来源未能对上本机索引，请核对出处。')
+  const item={}
+  for(const key of ['id','title','kind','source','url','field','excerpt','matched'])if(a[key]!==undefined){
+   string(a[key],fieldLimit,false)
+   item[key]=a[key]
+  }
+  must(library.verify(item),'原稿来源未能对上本机索引，请核对出处。')
+  return item
+ })
+}
+// A completed offline answer enters the same review flow as an ordinary
+// delivery. Reusing the evidence here must never enqueue a second model call.
+function saveIslandDraft(s,draft,library){
+ must(plain(draft),'缺少待保留的原稿')
+ const {owner,title,goal,context,output}=draft
+ const residents=roster.map(r=>r.id)
+ member(owner,residents,'原稿作者')
+ string(output,fieldLimit)
+ const {sources=[]}=draft
+ must(Array.isArray(sources)&&sources.length<=8,'最多可以保留八条原稿来源。')
+ const citations=checkedSources(library,sources)
+ const steps=draft.contributions===undefined?[{actor:owner,tool:providerName.qwen,output}]:draft.contributions
+ must(Array.isArray(steps)&&steps.length&&steps.every(plain)&&steps.some(a=>a.actor===owner),'请保留原稿作者的工作记录')
+ const actors=steps.map(a=>member(a.actor,residents,'原稿经办人'))
+ const j=buildJob(s,{type:'task',skill:'write',provider:'qwen',owner,team:unique(actors),title,goal,context,sourceIds:citations.map(a=>a.id)})
+ if(draft.parent!==undefined)j.parent=parentOf(s,draft.parent)
+ const review=reviewDelivery(library,j,citations,output)
+ must(review.ok,'无法收稿，请检查出处。'+(review.issues[0]||''))
+ const v=makeVersion(j,'',citations)
+ v.output=output;v.check=review.message;v.flags=review.issues
+ v.steps=steps.map(a=>{
+  string(a.output,fieldLimit)
+  return {actor:a.actor,tool:string(a.tool,160),at:now(),output:a.output,usage:null}
+ })
+ j.versions.push(v)
+ s.jobs.unshift(j)
+ if(j.parent)record(s,'handover','从第 '+j.parent.n+' 稿接续岛上对话',j.id,'owner')
+ record(s,'submitted','从岛上对话收进手帐',j.id,'owner')
+ for(const step of v.steps)record(s,'step',step.tool+' · 已交回',j.id,step.actor)
+ mark(j,'ready')
+ record(s,'ready','原稿已保留，待你验收',j.id,j.owner)
+ return j.id
+}
 function mark(j,status){
  j.updated=now();j.status=latest(j).status=status
  if(!active(status))latest(j).ended=j.updated
@@ -70,11 +116,13 @@ function mark(j,status){
 function checkRevision(j,body){
  must(body.n===j.versions.length&&(!body.status||body.status===j.status),'这份委托的状态已改变，请刷新',409)
 }
-function approveInputs(s,job,lib,feedback){
+const promptLimit=24000
+function approveInputs(s,job,lib,feedback,selected){
  const memories=memoriesFor(s,job)
- const sources=job.sourceIds.length||job.skill==='research'?collect(lib,job.title,job.sourceIds,feedback):[]
+ // A preview must show the same excerpt that the reader saw on the island.
+ // Re-searching by the title of the new job can silently select another paragraph.
+ const sources=selected??(job.sourceIds.length||job.skill==='research'?collect(lib,job.title,job.sourceIds,feedback):[])
  const prompts=job.provider==='local'?[]:job.team.map(id=>({actor:id,prompt:job.pair?pairedText(job):taskPrompt(s,job,id,sources,memories,feedback)}))
- must(prompts.every(r=>r.prompt.length<=24000),'每次输入上限 24000 字，请减少材料')
  return {prompts,sources,memories}
 }
 function prepared(s,b,lib){
@@ -83,6 +131,7 @@ function prepared(s,b,lib){
  if(b.id){
   const last=jobBy(s,b.id);checkRevision(last,b)
   must(!last.pair&&b.pair===undefined,'通道对照不可改稿，请重新核对题目')
+  must(b.provider===undefined||b.provider===last.provider,'原单的执行通道不能更换，请另起委托。')
   must(['blocked','changes','cancelled'].includes(last.status),'当前不能重新交付',409)
   must(last.versions.length<100,'此任务已到版本上限，请新建')
   const fresh=buildJob(s,{...last,...Object.fromEntries(userFields.filter(k=>b[k]!==undefined).map(k=>[k,b[k]]))})
@@ -91,7 +140,7 @@ function prepared(s,b,lib){
  }else{
   j=buildJob(s,b)
   if(b.pair!==undefined){
-   must(typeof b.pair==='string'&&j.demo&&j.type==='task'&&j.skill==='write'&&j.owner==='kimi-code'&&j.team.length===1&&j.provider!=='local'&&!j.trial,'同题对照只使用独立的一次文字演练')
+   must(typeof b.pair==='string'&&j.demo&&j.type==='task'&&j.skill==='write'&&j.owner==='kimi-code'&&j.team.length===1&&textProviders.includes(j.provider)&&!j.trial,'同题对照只使用独立的一次文字演练')
    must(!b.projectId&&b.parent===undefined&&!b.improvement&&!j.history.length&&!j.sourceIds.length&&!j.memoryIds.length&&!j.due&&!j.prior&&!b.feedback,'只允许本次输入的问题、标准和材料')
    j.pair={from:b.pair,stamp:hash(pairedText(j))}
    if(b.pair){
@@ -124,7 +173,13 @@ function prepared(s,b,lib){
   must(j.team.every(id=>project.team.includes(id)),'有成员不在本项目小队，请先调整项目分工或另起委托。')
   j.originFolder=project.id
  }
- const ctx=approveInputs(s,j,lib,feedback)
+ let selected
+ if(b.islandSources!==undefined){
+  must(!b.id&&!j.pair&&!j.demo&&j.type==='task'&&j.skill==='write'&&j.provider!=='local'&&Array.isArray(b.islandSources)&&b.islandSources.length===j.sourceIds.length&&b.islandSources.length<=3,'复核只接收这次交谈选定的材料。')
+  selected=checkedSources(lib,b.islandSources)
+  must(selected.every((r,i)=>r.id===j.sourceIds[i]),'请按原稿顺序核对摘录。')
+ }
+ const ctx=approveInputs(s,j,lib,feedback,selected)
  return {j,feedback,project,improvement,scope:folderOf(s,j),...ctx}
 }
 function confirmation(plan){
@@ -138,19 +193,36 @@ export function createEngine({store,library,model=complete,providers=[],benchmar
  let working=false,controller=null,current='',disposed=false,queueFault=''
  const ctx=new Map(),previewKeys=new Map()
  const update=(fn,revision)=>{const v=store.edit(fn,revision);notify(store.state.revision);return v}
- const getState=()=>({...store.state,hasRollback:store.hasRollback,providers,calls:store.calls,queueFault})
- function checkAvailability(j){
-  if(j.provider!=='local'){
-   if(j.pair&&!j.pair.from)must(['codex','claude'].every(name=>providers.some(p=>p.name===name&&p.ready)),'目前不足两条已登录的通道，没有发出试题',409)
-   must(providers.some(p=>p.name===j.provider&&p.ready),'所选文字通道暂不可用，请刷新通道状态。',409)
-   const pending=store.state.jobs.filter(x=>active(x.status)&&x.provider!=='local').reduce((a,x)=>a+x.team.length-(latest(x).startedCalls||0),0)
-   must(store.calls+j.team.length+pending+(j.pair&&!j.pair.from?1:0)<=store.state.settings.limit,'今日模型调用上限不足，请缩小队伍或调整设置',409)
+ const island=createIslandTurns({store,update,save:(s,draft)=>saveIslandDraft(s,draft,library)})
+ const getState=()=>({...store.state,hasRollback:store.hasRollback,providers,calls:store.calls,islandCalls:store.islandCalls,queueFault})
+ function checkAvailability({j,prompts}){
+  if(j.provider==='local')return
+  // Check on both preview and submit. A probe can change availability while
+  // the user reviews the text. Duplicate entries never supply a second seat.
+  const ready=new Map()
+  for(const p of providers)if(p.ready===true&&textProviders.includes(p.name)){
+   const limit=Number.isInteger(p.maxChars)?p.maxChars:promptLimit
+   ready.set(p.name,Math.min(ready.get(p.name)??promptLimit,limit))
   }
+  const first=j.pair?.from===''
+  if(first)must(ready.size>=2,'目前不足两条可用的文字通道，没有发出试题',409)
+  must(ready.has(j.provider),'所选文字通道暂不可用，请刷新通道状态。',409)
+  // Each actor gets an independent prompt. A paired exercise requires an
+  // alternative that can take the exact question without truncation.
+  const length=Math.max(...prompts.map(p=>p.prompt.length)),limit=ready.get(j.provider)
+  must(length<=limit,providerName[j.provider]+' 每份输入上限 '+limit+' 字符，含提示语最长一份共 '+length+' 字符，请缩短材料后重新预览。')
+  if(first){
+   ready.delete(j.provider)
+   const other=Math.max(...ready.values())
+   must(length<=other,'能完整接收本题的通道不足两条。含提示语共 '+length+' 字符，其他可用通道最多接收 '+other+' 字符，请缩短材料后重新预览。',409)
+  }
+  const pending=store.state.jobs.filter(x=>active(x.status)&&textProviders.includes(x.provider)).reduce((a,x)=>a+x.team.length-(latest(x).startedCalls||0),0)
+  must(store.calls+j.team.length+pending+(first?1:0)<=store.state.settings.limit,'今日模型调用上限不足，请缩小队伍或调整设置',409)
  }
  function preview(b){
   must(!queueFault,queueFault,503)
   const plan=prepared(store.state,b,library)
-  checkAvailability(plan.j)
+  checkAvailability(plan)
   for(const [key,v] of previewKeys)if(v.expires<now())previewKeys.delete(key)
   if(previewKeys.size>50)previewKeys.delete(previewKeys.keys().next().value)
   const key=ticket()
@@ -160,9 +232,9 @@ export function createEngine({store,library,model=complete,providers=[],benchmar
  function submit(b){
   must(!queueFault,queueFault,503)
   const plan=prepared(store.state,b,library),{j,feedback,sources,prompts}=plan
-  checkAvailability(j)
+  checkAvailability(plan)
   must(!store.state.jobs.some(x=>active(x.status)&&x.title===j.title&&x.owner===j.owner),'已有同题委托在处理',409)
-  if(j.provider!=='local'){
+  if(j.provider!=='local'||b.confirmation!==undefined){
    const token=previewKeys.get(b.confirmation)
    must(token&&token.expires>=now()&&token.sig===confirmation(plan),'请重新预览本次发出的文字，再确认发送',409)
    previewKeys.delete(b.confirmation)
@@ -330,7 +402,7 @@ export function createEngine({store,library,model=complete,providers=[],benchmar
   update(s=>{
    if(b.values?.paused&&!s.settings.paused)for(const j of s.jobs.filter(j=>active(j.status))){cancelJob(s,j,'已暂停，未继续派发');kill.push(j.id)}
    patch(s,b.values)
-   if(['limit','paused','desk','decor','plants','team'].some(k=>Object.hasOwn(b.values,k)))record(s,'settings','已调整 '+Object.keys(b.values).map(k=>({paused:'接单状态',limit:'调用上限',desk:'今日心愿',decor:'布置',plants:'种植',team:'小队'})[k]||'偏好').join('、'))
+   if(['limit','islandLimit','paused','desk','decor','plants','team'].some(k=>Object.hasOwn(b.values,k)))record(s,'settings','已调整 '+Object.keys(b.values).map(k=>({paused:'接单状态',limit:'调用上限',islandLimit:'岛上对话上限',desk:'今日心愿',decor:'布置',plants:'种植',team:'小队'})[k]||'偏好').join('、'))
   })
   kill.forEach(stop)
  }
@@ -470,12 +542,14 @@ export function createEngine({store,library,model=complete,providers=[],benchmar
     noActive(store.state)
     const backup=kind==='rollback'?store.rollback():b.backup
     must(backup&&backup.digest===b.digest,'请先核对恢复预览')
-    store.restore(backup,b.revision);previewKeys.clear();notify(store.state.revision);return
+    store.restore(backup,b.revision);island.reset();previewKeys.clear();notify(store.state.revision);return
    }
    case 'rollbackInfo':return inspectBackup(store.rollback())
    case 'purgeRollback':store.purgeRollback();return
    default:must(false,'不支持的操作',404)
   }
  }
- return {getState,get queueFault(){return queueFault},action,shutdown(){disposed=true;controller?.abort();ctx.clear();previewKeys.clear()}}
+ return {getState,get queueFault(){return queueFault},action,
+  beginIsland:island.beginIsland,finishIsland:island.finishIsland,keepIsland:island.keepIsland,
+  shutdown(){disposed=true;island.shutdown();controller?.abort();ctx.clear();previewKeys.clear()}}
 }

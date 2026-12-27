@@ -2,6 +2,8 @@
 export function serviceEnv(parent=process.env){
  const {PATH,HOME,USER,TMPDIR}=parent
  const env={PATH,HOME,USER,LANG:'zh_CN.UTF-8',TMPDIR,TERM:'dumb'}
- if(parent.YIVERSE_LIBRARY_MCP_DISABLED==='1')env.YIVERSE_LIBRARY_MCP_DISABLED='1'
+ for(const key of ['YIVERSE_LIBRARY_MCP_DISABLED','YIVERSE_VOICE_DISABLED','YIVERSE_QWEN_DISABLED']){
+  if(parent[key]==='1')env[key]='1'
+ }
  return env
 }

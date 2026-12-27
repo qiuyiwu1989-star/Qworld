@@ -26,14 +26,15 @@ function more(c){
  item('交接档案馆','查找历史设备和工单号','history','mail'),
  item('布置我的家','搭配颜色、种花和记录心愿','decor','home'),
  item('设置与存档','文字通道、声音、权限与恢复','settings','settings'),
- item('同题对照','同一题分别交给两条已登录通道，分开确认','comparisons','circle'),
+ item('同题对照','同一题分别交给两条已就绪通道，分开确认','comparisons','circle'),
  item('验收题库','对照版本，展开看每道题的证据','evaluations','paper'),
  row(external('查看 64 项建设计划','/plan')))
 }
 function help(c){
  const s=c.state(),a=s.settings,n=roster.findIndex(r=>!a.visited.includes(r.id))
  c.render('登岛指南',
- el('div','先去认识一位岛民吧。','big'),
+ el('div',c.canTalk?.()?'见到伙伴，直接说想做的事。':'先去认识一位岛民吧。','big'),
+ c.canTalk?.()&&line('从一句话开始','“查一下我书里的原文，写个能让学生主动提问的开场，再请 Kimi 挑错。” 按 / 也可以开口。',()=>c.talk(),'next','chat'),
  c.flat()?note('当前为平面模式。所有工作入口保留在下方导航和手帐。'):p('点地面走过去，按住拖动旋转。滚轮或双指调远近。点名字拜访，点房屋进门。左上角的「懿世界」可以直达每间屋子。'),
  row(primary(n>=0?'去找 '+roster[n].name:'看看大家',()=>n>=0?c.visit(n):c.open('people'),'people'),btn('打开地图',()=>c.open('map'),'secondary','compass')),
  title('在风铃岛做第一件事'),
@@ -45,7 +46,7 @@ function help(c){
  ...roster.map((r,i)=>line(r.name+' · '+r.home,(a.visited.includes(r.id)?'已拜访':'还没见过')+(a.stamps.includes(r.id)?'　·　已一起看海':''),()=>c.visit(i))),
  note('约一位居民散步，再去南边的木栈桥，就会收下一枚看海纪念章。'),
  disclose('键盘与操作',p('方向键或 WASD 移动。靠近时按 E 拜访。Esc 返回、出门或回正。可以用 Tab 选择导航、名字和手帐按钮，再按回车确认。')),
- disclose('哪些事情真的发生了？',p('漫步、聚会、天气与作息是岛内演出。工作标记来自本机实际记录。历史成员以岗位身份出现。模型调用前会列明执行通道和本次内容。'),btn('核对通道',()=>c.open('channels'))))
+ disclose('哪些事情真的发生了？',p('漫步、聚会、天气与作息是岛内演出。工作标记来自本机实际记录。历史成员以岗位身份出现。「说句话」只用本机千问，点伙伴旁的模型名看它做了什么。普通模型委托另行预览和确认。'),btn('核对通道',()=>c.open('channels'))))
 }
 function map(c){
  const a=c.state().settings
@@ -121,6 +122,9 @@ function decor(c,a){
 function settings(c){
  const s=c.state(),a=s.settings
  const count=s.jobs.filter(x=>active(x.status)).length
+ const island=input(a.islandLimit??40,'0 到 200',()=>{})
+ island.type='number';island.min=0;island.max=200;island.step=1
+ const chats=(s.islandUsage||[]).filter(i=>i.day===dayKey())
  const limit=input(a.limit,'0 到 50',()=>{})
  limit.type='number';limit.min=0;limit.max=50;limit.step=1
  const toggle=async()=>{
@@ -136,13 +140,18 @@ function settings(c){
  line('设备接力','登记另一台电脑和签收记录',()=>c.open('relay'),'next','paper'),
  line('连接与权限','六个历史岗位和可用的实际执行端',()=>c.open('channels'),'next','people'),
  title('岛内提醒'),choices(c,'quiet',[[false,'显示提示'],[true,'只存收件箱']]),
+ title('今天在岛上说了 '+(s.islandCalls||0)+' / '+(a.islandLimit??40)+' 轮'),
+ note('本机千问每轮最多推理 3 次，包括选工具、拟稿和复核。取消也占一轮。语音转文字不计入。'),
+ disclose('岛上对话用量和上限',field('每天最多聊几轮',island,'0 至 200 轮。设为 0 可关闭本机对话。'),
+  btn('保存对话上限',async()=>{if(!island.value||!island.checkValidity())return say('请填入 0 至 200 的整数',true);await c.setting({islandLimit:Number(island.value)});c.repaint();say('对话上限已保存')}),
+  ...chats.slice().reverse().map(x=>wrap('break',el('b',time(x.at)+(x.stopped?' · 已中止':'')),note(x.usage?.length?x.usage.map(r=>'输入 '+r.input+' · 输出 '+r.output+' tokens').join(' / '):'无用量回执')))),
  title('今日模型调用　'+s.calls+' / '+a.limit),
- note('每岗每次文字请求计一次，本机工具不占额度。一次只执行一个岗位，每次最多两分钟。按本机日期重计。'),
+ note('正式委托、手帐内的对话、演练和圆桌每岗每次文字请求计一次。岛上对话单独计数，规则工具不占额度。一次只执行一个岗位，每次最多两分钟。按本机日期重计。'),
  field('每日最多调用几次',limit,'0 至 50 次。设为 0 可停用模型。'),
  row(btn('保存上限',async()=>{if(!limit.value||!limit.checkValidity())return say('请填入 0 至 50 的整数',true);await c.setting({limit:Number(limit.value)});c.repaint();say('上限已保存')})),
  disclose('查看今日用量',note('按客户端回执列出 token 用量。未报告的费用和用量不会估算。'),
  ...today.slice().reverse().map(x=>wrap('break',el('b',providerName[x.provider]+' · '+time(x.at)),note(x.usage?'输入 '+x.usage.input+' · 输出 '+x.usage.output+(x.usage.usd!=null?' · $'+x.usage.usd:' · 费用未报告'):'无用量回执')))),
- disclose('数据保存在哪里？',p('委托、问答、记忆和岛屿偏好保存在这台 Mac 的本机数据库里。外援邀请分开保存在当前浏览器。书架和旧交接快照均只读。'),p('点击发送前会展示本次模型能看到的应用文字。已发送的内容由所选模型服务处理。暂停不能撤回已发出的数据。'),p('请勿转发启动文件、私有目录或未脱敏的存档。使用完可双击文件夹里的“停止懿世界.command”。')),
+ disclose('数据保存在哪里？',p('委托、问答、记忆和岛屿偏好保存在这台 Mac 的本机数据库里。外援邀请分开保存在当前浏览器。书架和旧交接快照均只读。'),p('岛上对话仅在本机处理，延续当前话题。未收下时只记录用量。通过其他入口调用模型会先显示本次要交给它的文字。已发送的内容由所选模型服务处理。暂停不能撤回已发出的数据。'),p('请勿转发启动文件、私有目录或未脱敏的存档。使用完可双击文件夹里的“停止懿世界.command”。')),
  row(link('登岛指南',()=>c.open('help')),external('建设计划','/plan')))
 }
 function backup(c,a){

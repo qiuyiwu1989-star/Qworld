@@ -45,6 +45,7 @@ function run(name,args,stdin,signal,ms){
  })
 }
 export async function probe(name){
+ if(name==='qwen')return (await import('./qwen.js')).localProbe()
  try{
   const {code,output,warnings}=await run(name,name==='codex'?['login','status']:['auth','status','--json'],'',null,6500)
   const ready=name==='codex'?code===0&&/logged in using chatgpt/i.test(warnings+output):code===0&&JSON.parse(output).loggedIn===true
@@ -78,6 +79,7 @@ export function decodeReply(name,text){
  throw new TextServiceError('通道未登记')
 }
 export async function complete(name,prompt,signal){
+ if(name==='qwen')return (await import('./qwen.js')).generate(prompt,signal)
  if(!prompt||prompt.length>24000)throw new TextServiceError('请将发给文字通道的上下文控制在 24000 字以内')
  const auth=await probe(name)
  if(!auth.ready)throw new TextServiceError(auth.reason)

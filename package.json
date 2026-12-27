@@ -11,6 +11,8 @@
     "shelf": "node src/library/build.mjs && node src/library/build-links.mjs",
     "app": "node scripts/mac-app.mjs",
     "verify": "node scripts/verify.mjs",
+    "verify:ai": "node scripts/check-island.mjs",
+    "rehearse": "node scripts/rehearse.mjs",
     "reproduce": "node scripts/reproduce.mjs"
   },
   "dependencies": {
@@ -20,7 +22,7 @@
     "esbuild": "0.28.2",
     "playwright-core": "1.65.0"
   },
-  "version": "0.2.0",
+  "version": "0.3.0",
   "engines": {
     "node": ">=24"
   }

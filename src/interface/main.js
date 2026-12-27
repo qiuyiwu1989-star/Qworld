@@ -1,3 +1,5 @@
+import {createConversation} from './conversation.js'
+import {stopDictation} from './dictate.js'
 import {comparisonViews} from './comparison.js'
 import {visitor} from '../visit/host.js'
 import {buildViews} from './buildboard.js'
@@ -22,20 +24,43 @@ const keyIn=location.hash.slice(1)
 if(keyIn)history.replaceState(null,'','/')
 let session=keyIn||''
 try{session=session||localStorage.getItem('yiverse-access')||''}catch{}
-async function request(route,body){
+async function request(route,body,{signal}={}){
  let response
- try{response=await fetch('/api/'+route,{cache:'no-store',method:body?'POST':'GET',headers:{'x-isle-key':session,...(body?{'content-type':'application/json'}:{})},body:body&&JSON.stringify(body)})}
+ try{response=await fetch('/api/'+route,{cache:'no-store',signal,method:body?'POST':'GET',headers:{'x-isle-key':session,...(body?{'content-type':'application/json'}:{})},body:body&&JSON.stringify(body)})}
  catch{throw new Error('连不上风铃岛，请双击“启动懿世界”再试。')}
  if(['voice','device-kit'].includes(route)&&response.ok)return response.blob()
  const data=await response.json()
  if(!response.ok)throw new Error(data.error||'未完成操作，请重试')
  return data
 }
+async function talkRequest(body,signal,receive){
+ const res=await fetch('/api/island-talk',{method:'POST',cache:'no-store',signal,headers:{'x-isle-key':session,'content-type':'application/json'},body:JSON.stringify(body)})
+ if(!res.ok)throw new Error((await res.json()).error||'对话没有开始')
+ const reader=res.body.getReader(),decoder=new TextDecoder()
+ let rest=''
+ try{
+  for(;;){
+   const {value,done}=await reader.read()
+   if(done)break
+   rest+=decoder.decode(value,{stream:true})
+   const parts=rest.split('\n');rest=parts.pop()
+   for(const line of parts){
+    if(!line)continue
+    const e=JSON.parse(line)
+    if(e.kind==='error')throw new Error(e.message)
+    if(e.kind==='answer')return e.result
+    receive(e)
+   }
+  }
+  throw new Error('没有收到完整的回答。岛上对话不会自动重发。')
+ }finally{reader.cancel().catch(()=>{})}
+}
+let dialog
 let state,world,stack=[],current=null,flat=false,refreshing=false,ready=false,room='',near=-1,seenStamp=new Set(),connection=true,hasWorld=false
 let returnFocus=null,waitingForEdit=null,lastDay=dayKey()
 function mobilePanel(){
  const active=current&&matchMedia('(max-width:880px)').matches
- $('view').inert=!!active
+ $('view').inert=!!active||!!dialog?.visible
  if(active){
   $('panel').setAttribute('role','dialog')
   $('panel').setAttribute('aria-modal','true')
@@ -59,6 +84,7 @@ const setLocation=key=>{
 function data(next){
  if(state&&state.revision>next.revision)return
  state=next
+ dialog?.update()
  audioChanged(next.settings)
  if(state.queueFault){$('fault').hidden=false;$('fault').textContent=state.queueFault}
  else $('fault').hidden=true
@@ -80,7 +106,7 @@ async function post(path,body={}){
 function bind(id,fn){const n=$(id);n.onclick=e=>safely(n,fn,e)}
 function dismiss(){
  if($('panel').hidden)return
- stopReading();current=null;stack=[];$('panel').hidden=true;world?.setPanel(false);interaction()
+ stopReading();stopDictation();current=null;stack=[];$('panel').hidden=true;world?.setPanel(false);interaction()
  waitingForEdit=null;mobilePanel()
  if(returnFocus?.isConnected&&returnFocus.offsetWidth>0)returnFocus.focus({preventScroll:true})
  returnFocus=null
@@ -92,6 +118,7 @@ function pop(){
  paint(last.top)
 }
 function open(key,params={},replace=false){
+ if(dialog?.visible)dialog.close()
  if(!routes[key])return say('这个入口暂时无法打开',true)
  if(!replace&&current){current.top=$('sheet').scrollTop;stack.push(current);if(stack.length>30)stack.shift()}
  if(!current)returnFocus=document.activeElement?.closest('#view button')
@@ -103,7 +130,7 @@ function first(key,params={}){stack=[];open(key,params,true)}
 function repaint(){if(current)paint($('sheet').scrollTop)}
 function paint(top=0){
  if(!current)return
- stopReading()
+ stopReading();stopDictation()
  const view=current
  const {key,params}=view
  const panel=$('panel'),sheet=$('sheet')
@@ -170,10 +197,15 @@ function event(type,value){
  }
  if(type==='resident'){
   const id=roster[value].id
-  first('resident',{id})
+  if(dialog?.enabled&&!current)dialog.open(id)
+  else first('resident',{id})
   if(!state.settings.visited.includes(id)){
    const visited=[...state.settings.visited,id]
-   setting({visited}).then(()=>say(visited.length===6?'六枚岛民印记收齐了':'获得 '+roster[value].name+' 的印记 · '+visited.length+' / 6')).catch(error)
+   setting({visited}).then(()=>{
+    const text=visited.length===6?'六枚岛民印记收齐了':'获得 '+roster[value].name+' 的印记 · '+visited.length+' / 6'
+    if(dialog?.visible)dialog.onReturn(text)
+    else say(text)
+   }).catch(error)
   }
  }
  if(type==='stamp'){
@@ -207,6 +239,7 @@ function event(type,value){
 const ctx={
  state:()=>state,world:()=>world,room:()=>room,flat:()=>flat,
  open,first,repaint,pop,dismiss,request,post,setting,visit,roomOpen,building,
+ talkRequest,talk:id=>dialog.open(id),bring:(id,n)=>dialog.bring(id,n),canTalk:()=>dialog?.enabled,sync:async()=>data(await request('state')),
  messages:()=>messages(state),interaction,titles,council,agendaId:()=>world?.agendaId
 }
 function clock(){
@@ -228,9 +261,9 @@ async function refresh(){
   const prior=state
   data(fresh)
   const incoming=state.jobs.find(j=>['ready','blocked'].includes(j.status)&&!prior.jobs.some(a=>a.id===j.id&&a.status===j.status&&a.updated===j.updated))
-  if(incoming&&!state.settings.quiet)say(incoming.status==='blocked'?'有一件事需要你处理':incoming.type==='chat'?'收到新的回答':'有一份新稿等你验收')
+  if(incoming&&!state.settings.quiet&&!dialog?.visible)say(incoming.status==='blocked'?'有一件事需要你处理':incoming.type==='chat'?'收到新的回答':'有一份新稿等你验收')
   if(current&&['tasks','detail','news','chat','resident','timeline','exhibits','councilRecords','seat','network','project','projects','more','settings','progress','evaluations','pairDetail','comparisons'].includes(current.key)&&!current.params.editing){
-   if(document.activeElement?.closest('textarea,input,select')){
+   if(document.activeElement?.closest('textarea,input,select')||$('sheet').querySelector('[aria-busy=true]')){
     waitingForEdit=current;$('updates').hidden=false
    }else repaint()
   }
@@ -244,12 +277,14 @@ async function init(){
   try{session=(await request('pair',{})).session}
   catch(e){let old='';try{old=localStorage.getItem('yiverse-access')||''}catch{};if(!old)throw e;session=old}
  }
+ dialog=createConversation(ctx)
  data(await request('state'))
  try{if(keyIn)localStorage.setItem('yiverse-access',session)}catch{}
  bind('identity',()=>first('map'))
  bind('people',()=>first('people'))
  bind('tasks',()=>first('tasks'))
  bind('compose',()=>first('compose'))
+ bind('talk',()=>dialog.open())
  bind('library',()=>first('library'))
  bind('home',()=>roomOpen('home'))
  bind('more',()=>first('more'))
@@ -273,6 +308,8 @@ async function init(){
  bind('mode',()=>first('camera'))
  bind('leave',()=>{dismiss();world?.leave()})
  addEventListener('keydown',e=>{
+  if(dialog.visible){dialog.key(e);return}
+  if(!current&&dialog.enabled&&e.key==='/'&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.target.closest('input,textarea,select,[contenteditable]')){e.preventDefault();dialog.open();return}
   if(e.key==='Escape'&&current){e.stopImmediatePropagation();e.preventDefault();pop()}
   if(e.key==='Tab'&&current&&$('view').inert){
    const tabs=[...$('panel').querySelectorAll('button:not(:disabled),a[href],summary,input,textarea,select')].filter(n=>n.getClientRects().length)

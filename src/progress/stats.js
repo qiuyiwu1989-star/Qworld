@@ -1,4 +1,4 @@
-import {dayKey, roster, safeURL} from '../shared/catalog.js'
+import {dayKey, roster, safeURL, textProviders} from '../shared/catalog.js'
 
 // All counts are derived from the supplied snapshot. No settings, counters, system
 // activity or recorded "online" time can turn into a completed task.
@@ -67,7 +67,7 @@ function facts(state, now) {
       const steps = array(v.steps).filter(s => live(s.at) && s.at >= v.at && !skip(s) && has(s.output) &&
         has(s.actor) && array(j.team).includes(s.actor) && !trialGuests.has(s.actor))
       const actorsAt = at => [...new Set(steps.filter(s=>s.at <= at).map(s=>s.actor))]
-      const callAt = at => ['codex','claude'].includes(j.provider) &&
+      const callAt = at => textProviders.includes(j.provider) &&
         (usage.get(j.id) || []).some(u => u.provider === j.provider && u.at >= v.at && u.at <= at)
       const row = (e,label) => ({...base, at:e.at, label, actors:actorsAt(e.at), call:callAt(e.at)})
       const submitted = entries.find(e=>e.kind==='submitted' && isOwner(e))

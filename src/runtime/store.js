@@ -2,7 +2,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {randomUUID,createHash} from 'node:crypto'
 import {chmodSync,mkdirSync} from 'node:fs'
 import {dirname} from 'node:path'
-import {active,latest,dayKey,roster,skill,unique,statuses,issueLabels,suggestions,pairedText} from '../shared/catalog.js'
+import {active,latest,dayKey,roster,skill,unique,statuses,issueLabels,suggestions,pairedText,textProviders} from '../shared/catalog.js'
 
 export const now=()=>Date.now()
 export class InputError extends Error {
@@ -28,8 +28,8 @@ export const ids=(v,limit=6)=>{
 export const ticket=()=>randomUUID()
 export const fresh=()=>({
  version:1,revision:0,updated:now(),created:now(),
- settings:{paused:false,limit:8,quiet:false,time:'auto',season:'auto',weather:'clear',motion:true,decor:'mint',plants:0,desk:'今天我想弄清什么？',pins:[],visited:[],stamps:[],team:[],sound:0,music:0},
- projects:[],todos:[],checkins:[],pickedCases:[],jobs:[],events:[],memories:[],guests:[],ignored:[],read:[],usage:[]
+ settings:{paused:false,limit:8,islandLimit:40,quiet:false,time:'auto',season:'auto',weather:'clear',motion:true,decor:'mint',plants:0,desk:'今天我想弄清什么？',pins:[],visited:[],stamps:[],team:[],sound:0,music:0},
+ projects:[],todos:[],checkins:[],pickedCases:[],jobs:[],events:[],memories:[],guests:[],ignored:[],read:[],usage:[],islandUsage:[]
 })
 export function record(s,kind,label,ref='',actor='owner',trial=false){
  const e={id:ticket(),at:now(),kind,label,ref,actor,trial:!!trial}
@@ -44,6 +44,7 @@ function checkSettings(a,guests=[]){
  const choices={time:['auto','day','night'],season:['auto','spring','summer','autumn','winter'],weather:['clear','rain','cloudy','snow'],decor:['mint','sunset','ocean']}
  for(const [k,list] of Object.entries(choices))member(a[k],list,k)
  for(const [k,max] of Object.entries({limit:50,plants:8,sound:100,music:100}))must(Number.isInteger(a[k])&&a[k]>=0&&a[k]<=max,'偏好设置数值超出范围')
+ if(a.islandLimit!==undefined)must(Number.isInteger(a.islandLimit)&&a.islandLimit>=0&&a.islandLimit<=200,'岛上对话每日上限须在 0 至 200 之间')
  for(const key of ['paused','quiet','motion'])must(typeof a[key]==='boolean')
  string(a.desk,400,false)
  const team=ids(a.team)
@@ -74,6 +75,23 @@ function rows(array){
  return array
 }
 const validTime=t=>Number.isSafeInteger(t)&&t>=0&&t<=8640000000000000
+export function checkIslandMeter(usage){
+ must(Array.isArray(usage)&&usage.length<=3,'岛上对话每轮最多三次本机推理')
+ for(const row of usage)must(plain(row)&&Object.keys(row).length===2&&['input','output'].every(k=>
+  Object.hasOwn(row,k)&&Number.isSafeInteger(row[k])&&row[k]>=0),'岛上对话用量无效')
+}
+function checkIslandRecords(records){
+ for(const item of rows(records)){
+  const {day,at,ended,usage,stopped,job}=item
+  must(Object.keys(item).every(k=>['id','day','at','ended','usage','stopped','job'].includes(k)),'岛上对话计数不能包含对话内容')
+  must(validTime(at)&&typeof day==='string'&&day&&deadline(day)&&typeof stopped==='boolean','岛上对话记录不完整')
+  checkIslandMeter(usage)
+  if(ended===undefined)must(!usage.length&&!stopped,'未结束的岛上对话记录不完整')
+  else must(validTime(ended)&&(stopped||usage.length>0),'岛上对话缺少完成凭据')
+  // Device usage survives a restore, so a linked job may no longer be in the journal.
+  if(job!==undefined)must(ended!==undefined&&!stopped&&typeof job==='string'&&/^[A-Za-z0-9_-]{1,90}$/.test(job),'岛上对话收稿记录不完整')
+ }
+}
 export function parentOf(s,raw){
  must(plain(raw),'交接线索不完整')
  const source=s.jobs.find(j=>j.id===raw.id&&j.type!=='chat'&&!j.trial&&!j.pair)
@@ -126,13 +144,13 @@ export function validate(s){
  const members=[...roster,...s.guests].map(x=>x.id)
  for(const j of rows(s.jobs)){
   member(j.type,['chat','task','round'])
-  member(j.status,Object.keys(statuses));member(j.provider,['local','codex','claude'])
+  member(j.status,Object.keys(statuses));member(j.provider,['local',...textProviders],'执行通道')
   must(validTime(j.created)&&validTime(j.updated)&&Array.isArray(j.versions)&&j.versions.length>0&&j.versions.length<=100)
   must(j.type==='chat'||skill(j.skill))
   must(typeof j.trial==='boolean'&&(j.demo===undefined||typeof j.demo==='boolean'))
   if(j.originFolder!==undefined)string(j.originFolder,90)
   if(j.pair!==undefined){
-   must(plain(j.pair)&&typeof j.pair.from==='string'&&j.pair.from.length<=90&&j.demo&&!j.trial&&j.type==='task'&&j.provider!=='local'&&j.skill==='write'&&j.owner==='kimi-code'&&j.team.length===1&&j.versions.length===1,'对照练习格式错误')
+   must(plain(j.pair)&&typeof j.pair.from==='string'&&j.pair.from.length<=90&&j.demo&&!j.trial&&j.type==='task'&&textProviders.includes(j.provider)&&j.skill==='write'&&j.owner==='kimi-code'&&j.team.length===1&&j.versions.length===1,'对照练习格式错误')
    must(!j.originFolder&&!j.parent&&!j.prior&&!j.history.length&&!j.memoryIds.length&&!j.sourceIds.length&&!j.due,'对照练习包含额外资料')
    must(hash(pairedText(j))===j.pair.stamp&&hash(pairedText(latest(j).brief))===j.pair.stamp,'对照题目发生变化')
    member(j.status,['queued','running','blocked','cancelled','tested'],'对照进度')
@@ -209,7 +227,10 @@ export function validate(s){
    for(const id of a.team)member(id,members,'记忆小队成员')
   }else must(!team.length,'此记忆范围不能指定小队')
  }
- must(Array.isArray(s.usage)&&s.usage.every(a=>typeof a.day==='string'&&validTime(a.at)))
+ must(Array.isArray(s.usage)&&s.usage.every(a=>plain(a)&&typeof a.day==='string'&&validTime(a.at)))
+ // Legacy daily counters may not name a provider. They still consume quota.
+ for(const entry of s.usage)if(entry.provider!==undefined)member(entry.provider,textProviders,'用量通道')
+ if(s.islandUsage!==undefined)checkIslandRecords(s.islandUsage)
  if(s.pickedCases!==undefined){
   must(rows(s.pickedCases).length<=200,'固定验收题过多')
   for(const item of s.pickedCases){
@@ -259,6 +280,7 @@ export function inspectBackup(b){
  return {digest:b.digest,jobs:s.jobs.length,memories:s.memories.length,events:s.events.length,updated:s.updated,projects:s.projects?.length||0,checkins:s.checkins?.length||0,todos:s.todos?.filter(x=>!x.done).length||0}
 }
 function interrupt(s){
+ for(const row of s.islandUsage)if(row.ended===undefined){row.stopped=true;row.ended=now()}
  for(const j of s.jobs){
   if(!active(j.status))continue
   const v=latest(j);j.status=v.status='blocked';j.updated=v.ended=now()
@@ -281,16 +303,20 @@ export function openStore(path){
  const initial=atomic(()=>{
   const old=read('world')
   const s=old?validate(old):fresh()
-  if(s.jobs.some(j=>active(j.status))){interrupt(s);s.revision++;s.updated=now()}
+  // Migrate only the live store, never a backup being verified by digest.
+  s.settings.islandLimit??=40
+  s.islandUsage??=[]
+  if(s.jobs.some(j=>active(j.status))||s.islandUsage.some(r=>r.ended===undefined)){interrupt(s);s.revision++;s.updated=now()}
   persist('world',s);return s
  })
- let state=initial
+ let state=initial,islandEpoch=0
  function edit(fn,expected=null){
   const draft=structuredClone(state)
   if(expected!==null)must(draft.revision===expected,'岛上已有新变化，请刷新再操作',409)
   const value=fn(draft)
   draft.revision++;draft.updated=now()
   atomic(()=>{must(read('world').revision===state.revision,'另一实例更新了存档，请重开',409);persist('world',draft)})
+  if(draft.settings.paused||!draft.settings.limit||!draft.settings.islandLimit)islandEpoch++
   state=draft
   return value
  }
@@ -298,19 +324,25 @@ export function openStore(path){
   must(expected===state.revision,'恢复预览已过期',409)
   must(!state.jobs.some(j=>active(j.status)),'请先完成或取消运行中的任务')
   inspectBackup(b)
-  const next=structuredClone(b.state);interrupt(next)
+  const next=structuredClone(b.state)
+  next.islandUsage=structuredClone(state.islandUsage)
+  next.settings.islandLimit=state.settings.islandLimit
+  interrupt(next)
   next.revision=state.revision+1;next.updated=now();next.settings.paused=true
   // A restore can never reset the current device's daily allowance.
   next.usage=state.usage
   next.settings.limit=state.settings.limit
   record(next,'restored','恢复存档，委托已暂停')
   atomic(()=>{must(read('world').revision===state.revision,'另一实例已更新',409);persist('rollback',backup(state));persist('world',next)})
+  islandEpoch++
   state=next
  }
  return {
   get state(){return state},edit,restore,rollback:()=>read('rollback'),close:()=>db.close(),
   purgeRollback:()=>db.prepare("DELETE FROM records WHERE id='rollback'").run(),
   get hasRollback(){return !!db.prepare("SELECT 1 FROM records WHERE id='rollback'").get()},
+  get islandEpoch(){return islandEpoch},
+  get islandCalls(){const day=dayKey();return state.islandUsage.filter(r=>r.day===day).length},
   get calls(){return state.usage.filter(a=>a.day===dayKey()).length}
  }
 }

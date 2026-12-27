@@ -94,7 +94,10 @@ export function placeMarks(items,avoid,w,h,dt=.04){
    if(cy<top||cy>bottom||(cy-y)**2*1.13>=best)return
    let start=L
    for(const a of boxes){
-    if(cy<=a.top||cy-m.height>=a.bottom)continue
+    // Keep strict edges for faces and controls. Captions already have a
+    // 3px gap. Test their lower edge in the same coordinates as scan()
+    // so subtracting the height cannot round a valid slot out of reach.
+    if(cy<=a.top||(a.padded?cy>=a.bottom+m.height:cy-m.height>=a.bottom))continue
     const end=Math.min(a.left-half,R)
     if(start<=end)candidate(clamp(x,start,end),cy)
     start=Math.max(start,a.right+half)
@@ -110,7 +113,7 @@ export function placeMarks(items,avoid,w,h,dt=.04){
    }
   }
   if(best===Infinity)continue
-  const box={left:m.x-half-3,right:m.x+half+3,top:m.y-m.height-3,bottom:m.y+3}
+  const box={padded:true,left:m.x-half-3,right:m.x+half+3,top:m.y-m.height-3,bottom:m.y+3}
   let i=boxes.length
   while(i>0&&boxes[i-1].left>box.left)i--
   boxes.splice(i,0,box)

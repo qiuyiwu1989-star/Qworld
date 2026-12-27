@@ -8,8 +8,9 @@ import {build} from 'esbuild'
 
 const root=fileURLToPath(new URL('../../',import.meta.url))
 const commit='b8f7d226275cac5b26ae2c75176cde0139523aa5'
-const files=['src/runtime/work.js','src/runtime/engine.js','src/runtime/store.js',
+const baselineFiles=['src/runtime/work.js','src/runtime/engine.js','src/runtime/store.js',
   'src/shared/catalog.js','src/runtime/roster.js']
+const files=[...baselineFiles,'src/runtime/island-turn.js']
 const shelf='src/library/index.js'
 const git=(...args)=>execFileSync('git',args,{
   cwd:root,encoding:'utf8',stdio:['ignore','pipe','pipe'],
@@ -53,7 +54,7 @@ async function compile(inputs){
 export async function snapshots(){
   let old
   try{
-    old=new Map(files.map(path=>[path,git('show',commit+':'+path)]))
+    old=new Map(baselineFiles.map(path=>[path,git('show',commit+':'+path)]))
     if(git('ls-tree','--name-only',commit,'--',shelf).trim())
       throw Error('基线的书架状态与实验设计不符')
   }catch{
@@ -66,7 +67,7 @@ export async function snapshots(){
   return {
     baseline:{...a,createLibrary,nativeShelf:false},
     current:{...b,createLibrary,nativeShelf:true},
-    provenance:{commit,files,baselineHash:digest(old),currentHash:digest(local),
+    provenance:{commit,baselineFiles,files,baselineHash:digest(old),currentHash:digest(local),
       sharedShelf:shelf,shelfHash:digest(new Map([[shelf,provider]]))}
   }
 }
