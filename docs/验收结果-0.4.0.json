@@ -1,0 +1,134 @@
+{
+  "version": "0.4.0",
+  "source": "7395a51cba98c849f1bc63a2b828264d5e7f0a9b",
+  "full": {
+    "started": "2026-12-28T04:40:53.092Z",
+    "finished": "2026-12-28T04:55:07.635Z",
+    "seconds": 854.5,
+    "groups": 44,
+    "passed": 44,
+    "unit": 420,
+    "skipped": 0,
+    "browsers": {
+      "webkit": [
+        "walk",
+        "review-ui",
+        "comparison-ui",
+        "project-ui",
+        "crew-ui",
+        "follow-ui",
+        "shelf-ui",
+        "visit-ui",
+        "voice-ui",
+        "plan",
+        "plan-entry",
+        "island-journey",
+        "marks-browser",
+        "dictate-browser",
+        "conversation-ui",
+        "dialogue-scene",
+        "talk-world",
+        "archipelago-ui"
+      ],
+      "chromium": [
+        "rooms",
+        "voyage",
+        "council",
+        "relay-ui",
+        "plaza-motion",
+        "walk",
+        "review-ui",
+        "comparison-ui",
+        "project-ui",
+        "crew-ui",
+        "follow-ui",
+        "shelf-ui",
+        "visit-ui",
+        "voice-ui",
+        "plan",
+        "plan-entry",
+        "island-journey",
+        "marks-browser",
+        "dictate-browser",
+        "conversation-ui",
+        "dialogue-scene",
+        "talk-world",
+        "archipelago-ui"
+      ]
+    }
+  },
+  "afterSpokenRevision": {
+    "started": "2026-12-28T04:55:51.692Z",
+    "finished": "2026-12-28T04:56:01.617Z",
+    "pass": 421,
+    "failed": 0,
+    "skipped": 0
+  },
+  "offlineModel": {
+    "suite": [
+      {
+        "name": "phrases",
+        "total": 40,
+        "model": 34,
+        "combined": 40
+      },
+      {
+        "name": "field",
+        "total": 24,
+        "model": 17,
+        "combined": 24
+      },
+      {
+        "name": "office",
+        "total": 12,
+        "model": 10,
+        "combined": 12
+      }
+    ],
+    "continuedTurns": 12,
+    "wishes": 8,
+    "spokenWorld": {
+      "turns": 3,
+      "speech": "Tingting",
+      "microphone": false
+    },
+    "walkthrough": {
+      "designTurns": 5,
+      "readingTurns": 1,
+      "restoredAfterReload": true,
+      "privateWorld": false
+    }
+  },
+  "benchmark": {
+    "total": 24,
+    "comparable": 23,
+    "baselinePassed": 18,
+    "currentPassed": 23,
+    "improved": 5,
+    "regressed": 0,
+    "stable": 18,
+    "failed": 0,
+    "notComparable": 1,
+    "currentOnlyPassed": 1
+  },
+  "reproducesOffline": {
+    "files": 21,
+    "planDocuments": 2,
+    "publicLibrary": true,
+    "reviewedLinks": true,
+    "afterWarmingPackageCache": true
+  },
+  "localOnly": {
+    "versionChecked": true,
+    "signatureChecked": true,
+    "originalJournalUnchanged": true,
+    "galleryImages": 21
+  },
+  "film": {
+    "seconds": 57.48,
+    "width": 1384,
+    "height": 888,
+    "audio": false,
+    "sha256": "4480090e92dc0318cd9b2238f45f486a45c0155c4ed8f2cbd651e2008ea4b3a3"
+  }
+}
