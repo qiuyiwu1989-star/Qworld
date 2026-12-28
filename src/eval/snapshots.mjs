@@ -5,12 +5,10 @@ import {posix} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {build} from 'esbuild'
+import {baselineFiles,files} from './manifest.mjs'
 
 const root=fileURLToPath(new URL('../../',import.meta.url))
 const commit='b8f7d226275cac5b26ae2c75176cde0139523aa5'
-const baselineFiles=['src/runtime/work.js','src/runtime/engine.js','src/runtime/store.js',
-  'src/shared/catalog.js','src/runtime/roster.js']
-const files=[...baselineFiles,'src/runtime/island-turn.js']
 const shelf='src/library/index.js'
 const git=(...args)=>execFileSync('git',args,{
   cwd:root,encoding:'utf8',stdio:['ignore','pipe','pipe'],
@@ -32,7 +30,7 @@ async function compile(inputs){
     write:false,logLevel:'silent',
     plugins:[{name:'memory-snapshot',setup(api){
       api.onResolve({filter:/.*/},({path,importer})=>{
-        if(['node:timers/promises','node:crypto','node:path','node:sqlite'].includes(path))
+        if(['node:timers/promises','node:crypto','node:path','node:sqlite','node:util'].includes(path))
           return {path,external:true}
         if(path==='node:fs')return {path,namespace:'blocked'}
         const id=posix.join(posix.dirname(importer||'entry.js'),path)

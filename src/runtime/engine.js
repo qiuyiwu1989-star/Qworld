@@ -4,6 +4,7 @@ import {now,ticket,must,member,ids,string,record,plain,hash,patch,inspectBackup,
 import {collect,runSkill,taskPrompt,reviewDelivery,localStep,skillTitle} from './work.js'
 import {complete,TextServiceError} from '../bridge/text.js'
 import {createIslandTurns} from './island-turn.js'
+import {editAtlas,emptyAtlas} from './atlas.js'
 const jobBy=(s,id)=>{let j=s.jobs.find(item=>item.id===id);must(j,'没有这份委托',404);return j}
 const getRole=(s,id)=>{const r=role(id,s.guests);must(r&&r.status!=='retired','未找到该角色，或该成员已暂停');return r}
 const noActive=s=>must(!s.jobs.some(j=>active(j.status)),'先取消或等待当前工作结束',409)
@@ -194,7 +195,19 @@ export function createEngine({store,library,model=complete,providers=[],benchmar
  const ctx=new Map(),previewKeys=new Map()
  const update=(fn,revision)=>{const v=store.edit(fn,revision);notify(store.state.revision);return v}
  const island=createIslandTurns({store,update,save:(s,draft)=>saveIslandDraft(s,draft,library)})
- const getState=()=>({...store.state,hasRollback:store.hasRollback,providers,calls:store.calls,islandCalls:store.islandCalls,queueFault})
+ const getState=()=>({...store.state,atlas:store.state.atlas?structuredClone(store.state.atlas):emptyAtlas(),hasRollback:store.hasRollback,providers,calls:store.calls,islandCalls:store.islandCalls,queueFault})
+ function build(b,undo){
+  must(!disposed,'服务已停止',409)
+  return update(s=>{
+   if(!undo){
+    must(!s.settings.paused,'已暂停接单，请先在设置中恢复。',409)
+    must(s.settings.limit>0&&s.settings.islandLimit>0,'岛上对话已关闭，请检查每日上限。',409)
+   }
+   const result=editAtlas(s,b,undo,must)
+   record(s,undo?'undo-build':'build',undo?'撤销了上一次建造':result.removed?'移除了一座岛':s.atlas.undo.before?'改建了一座岛':'建成了一座岛')
+   return result
+  })
+ }
  function checkAvailability({j,prompts}){
   if(j.provider==='local')return
   // Check on both preview and submit. A probe can change availability while
@@ -466,6 +479,7 @@ export function createEngine({store,library,model=complete,providers=[],benchmar
  function action(kind,b){
   must(plain(b))
   switch(kind){
+   case 'undo-build':return build(b,true)
    case 'preview':return preview(b)
    case 'submit':return submit(b)
    case 'decision':return decide(b)
@@ -550,6 +564,7 @@ export function createEngine({store,library,model=complete,providers=[],benchmar
   }
  }
  return {getState,get queueFault(){return queueFault},action,
+  applyBuild:b=>build(b,false),
   beginIsland:island.beginIsland,finishIsland:island.finishIsland,keepIsland:island.keepIsland,
   shutdown(){disposed=true;island.shutdown();controller?.abort();ctx.clear();previewKeys.clear()}}
 }

@@ -12,6 +12,9 @@
     "app": "node scripts/mac-app.mjs",
     "verify": "node scripts/verify.mjs",
     "verify:ai": "node scripts/check-island.mjs",
+    "verify:world": "node scripts/archipelago.mjs",
+    "verify:wishes": "node scripts/check-wishes.mjs",
+    "verify:voice-world": "node scripts/check-spoken-world.mjs",
     "rehearse": "node scripts/rehearse.mjs",
     "reproduce": "node scripts/reproduce.mjs"
   },
@@ -22,7 +25,7 @@
     "esbuild": "0.28.2",
     "playwright-core": "1.65.0"
   },
-  "version": "0.3.0",
+  "version": "0.4.0",
   "engines": {
     "node": ">=24"
   }

@@ -95,3 +95,33 @@ test('同屏六人和两处地点，状态文字变长时名签避开身体及�
    }
  }
 })
+
+test('散步伙伴让出头顶后，名签会回到本人上方，不滞留在另一侧',()=>{
+ for(const dt of [.025,.033,.049,.066,.083,.1]){
+  const occupant={left:699,right:765,top:156,bottom:275}
+  const mark={ax:640,ay:254,dx:0,dy:-6,width:64,height:31}
+  const prior={...mark,x:797,y:248}
+  mark.last=prior
+  for(let i=0;i<28;i++){
+   placeMarks([mark],[occupant],1280,810,dt)
+   assert(mark.x+32<=occupant.left||mark.x-32>=occupant.right||mark.y<=occupant.top)
+   mark.last={...prior,x:mark.x,y:mark.y}
+  }
+  assert(abs(mark.x-mark.ax)<1,'名签仍在 '+mark.x)
+  assert(abs(mark.y-248)<1)
+ }
+})
+
+test('手机旋转时，工作名签在可行范围内分几帧跟随，不跳到目标或停在旧屏幕坐标',()=>{
+ // A left-hand badge is moving down and to the right relative to its anchor.
+ const m={width:60,height:42,around:true,ax:155,ay:382,dx:-39,dy:5,
+  last:{x:111,y:369,ax:159,ay:379,dx:-48,dy:-10}}
+ for(let i=0;i<5;i++){
+  const p=m.last
+  placeMarks([m],[],375,840,.1)
+  const change=hypot(m.x-p.x-m.ax+p.ax,m.y-p.y-m.ay+p.ay)
+  assert(change<17,'名签相对本人跳动 '+change)
+  m.last={x:m.x,y:m.y,ax:m.ax,ay:m.ay,dx:m.dx,dy:m.dy}
+ }
+ assert(hypot(m.x-m.ax-m.dx,m.y-m.ay-m.dy)<.3)
+})

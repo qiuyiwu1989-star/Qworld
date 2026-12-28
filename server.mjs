@@ -47,6 +47,12 @@ async function parse(req,limit){
  must(plain(body),'请求内容不符合要求')
  return body
 }
+// Disk readiness is synchronous. A first visit can arrive while the optional
+// clients are still checking their own accounts, before the journal changes.
+export function startingProviders(){
+ return textProviders.map(name=>name==='qwen'?{...localProbe(),checkedAt:Date.now()}:
+  {name,ready:false,checking:true,reason:'核对客户端中'})
+}
 export async function serve({port=portNumber,folder=join(root,'local'),dir=join(root,'dist'),key=installKey(folder),library=createLibrary(readJSON(join(root,'local/library.json'),[])),history=makeHistory(readJSON(join(root,'local/history.json'),{})),model,providers,islandModel}={}){
  const pages=new Map([['/',['index.html','text/html']],['/app.js',['app.js','text/javascript']],['/app.css',['app.css','text/css']],['/plan',['plan.html','text/html']],['/fallback.webp',['fallback.webp','image/webp']],['/favicon.svg',['favicon.svg','image/svg+xml']]])
  for(let i=0;i<6;i++)pages.set('/face-'+i+'.png',['face-'+i+'.png','image/png'])
@@ -57,7 +63,7 @@ export async function serve({port=portNumber,folder=join(root,'local'),dir=join(
  const tickets=new Map(),readings=new Set()
  let origin,store,engine,probing,relay,island,closing=false
  const devices=()=>relay??=createRelay({folder:join(folder,'device'),getState:()=>store.state})
- let channels=providers||textProviders.map(name=>({name,ready:false,reason:'核对客户端中'}))
+ const channels=providers||startingProviders()
  function check(){
   if(providers)return Promise.resolve(providers)
   if(!probing)probing=Promise.all(textProviders.map(probe)).then(a=>{channels.splice(0,channels.length,...a.map(x=>({...x,checkedAt:Date.now()})));return channels}).finally(()=>{probing=null})
@@ -162,7 +168,8 @@ export async function serve({port=portNumber,folder=join(root,'local'),dir=join(
     }
     return
    }
-   if(['island-bring','island-approve','island-keep','island-forget'].includes(route))must(!params.size,'只接收本次岛上对话编号')
+   if(['island-place','island-bring','island-approve','island-keep','island-forget'].includes(route))must(!params.size,'只接收本次岛上对话编号')
+   if(route==='island-place')return reply(res,200,island.place(body))
    if(route==='island-bring')return reply(res,200,island.bring(body))
    if(route==='island-approve')return reply(res,200,{result:island.approve(body),state:engine.getState()})
    if(route==='island-keep')return reply(res,200,{result:island.keep(body),state:engine.getState()})

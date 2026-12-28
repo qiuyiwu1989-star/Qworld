@@ -3,6 +3,7 @@ import {randomUUID,createHash} from 'node:crypto'
 import {chmodSync,mkdirSync} from 'node:fs'
 import {dirname} from 'node:path'
 import {active,latest,dayKey,roster,skill,unique,statuses,issueLabels,suggestions,pairedText,textProviders} from '../shared/catalog.js'
+import {checkAtlas,restoreAtlas} from './atlas.js'
 
 export const now=()=>Date.now()
 export class InputError extends Error {
@@ -136,6 +137,7 @@ function checkVersion(j,v,i){
 export function validate(s){
  must(plain(s)&&s.version===1&&Number.isSafeInteger(s.revision)&&validTime(s.updated)&&validTime(s.created),'存档版本不兼容')
  safeStrings(s);must(Array.isArray(s.guests));checkSettings(s.settings,s.guests)
+ if(Object.hasOwn(s,'atlas'))checkAtlas(s.atlas,must)
  for(const a of rows(s.guests)){
   must(a.id.startsWith('guest-')&&Array.isArray(a.capabilities)&&a.capabilities.every(t=>typeof t==='string'))
   for(const key of ['name','role','goal','permission','status'])string(a[key],500)
@@ -277,7 +279,7 @@ export function backup(s){
 export function inspectBackup(b){
  must(plain(b)&&b.format==='YiVerse-local-1'&&plain(b.state)&&hash(b.state)===b.digest,'存档格式或完整性校验失败')
  const s=validate(b.state)
- return {digest:b.digest,jobs:s.jobs.length,memories:s.memories.length,events:s.events.length,updated:s.updated,projects:s.projects?.length||0,checkins:s.checkins?.length||0,todos:s.todos?.filter(x=>!x.done).length||0}
+ return {digest:b.digest,jobs:s.jobs.length,memories:s.memories.length,events:s.events.length,updated:s.updated,projects:s.projects?.length||0,checkins:s.checkins?.length||0,todos:s.todos?.filter(x=>!x.done).length||0,islands:s.atlas?.islands.length??0}
 }
 function interrupt(s){
  for(const row of s.islandUsage)if(row.ended===undefined){row.stopped=true;row.ended=now()}
@@ -325,6 +327,7 @@ export function openStore(path){
   must(!state.jobs.some(j=>active(j.status)),'请先完成或取消运行中的任务')
   inspectBackup(b)
   const next=structuredClone(b.state)
+  restoreAtlas(next,state,must)
   next.islandUsage=structuredClone(state.islandUsage)
   next.settings.islandLimit=state.settings.islandLimit
   interrupt(next)

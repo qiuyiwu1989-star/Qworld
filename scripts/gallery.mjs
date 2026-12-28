@@ -5,6 +5,9 @@ process.umask(0o077)
 process.chdir(fileURLToPath(new URL('..',import.meta.url)))
 const pages=[
  ['island-spring','风铃岛','先认识一个伙伴','点地面走过去，或直接点居民的名字。可以先和他聊几句，点对话里的头像就能看分工。','点伙伴的名字 → 看分工','03'],
+ ['atlas-still','造岛预览','开间海边书屋','先让范德来开读书会，后来把书屋挪到左边，换了红屋顶，添上灯塔和咖啡馆。走到广场看一眼，满意了再落成。','说句话 → 一起造岛 → 再改一句 → 就这样建','63'],
+ ['atlas-talk','书屋共读','书屋里的第一场共读','怎样让害羞的孩子也愿意提问？这是栖霞岛落成后的第一场共读。点门口的伙伴能直接聊，点招牌能邀请两位伙伴来讨论。','潮声书屋 → 聊一场读书会','25'],
+ ['atlas-ship','我的群岛','坐船回到栖霞岛','落成后，手帐里多了一条去栖霞岛的航线。下回到岛上，仍可以用自己的话换风景、改招牌、请另一位伙伴接待。','手帐 → 我的群岛 → 点岛名乘船','63'],
  ['real-meet','当面聊','见面就说想做的事','“下周要讲 AI 教育，先请范德从我的书里找依据，Claude 写一个让学生主动提问的开场，再让 Kimi 挑错。”这段实操就从这句话开始。','点伙伴的名字，或按 / 键开口','05'],
  ['real-mail','等回信','去海边走走，等一封回信','伙伴忙的时候可以继续逛。Kimi 的名签旁亮起「回信」，点下方「有回信」就能回到这次谈话。','我去逛逛，等你回信 → 有回信','19'],
  ['real-team','一起做','初稿里还有什么没想到','Claude 想让学生和同桌交换问题。Kimi 提醒，有的孩子怕问得笨，可能把最困惑的那句话藏起来。两位伙伴这次都用本机千问。','先读两份意见 → 看出处','25'],
@@ -29,7 +32,10 @@ for(const [src,name] of pages){
  copyFileSync('local/'+src+'.png','预览/'+name+'.png')
 }
 if(existsSync('local/lesson.mp4'))copyFileSync('local/lesson.mp4','预览/跟伙伴做一件事.mp4')
+if(existsSync('local/atlas.mp4'))copyFileSync('local/atlas.mp4','预览/跟伙伴造一座岛.mp4')
 copyFileSync('src/interface/favicon.svg','预览/岛屿.svg')
 const html=readFileSync('src/guide/index.html','utf8').replace('/* PLACES */[]',JSON.stringify(pages.map(p=>p.slice(1))).replaceAll('<','\\u003c'))
-writeFileSync('预览/上岛图鉴.html',html)
+const film='跟伙伴造一座岛.mp4'
+const link=existsSync('预览/'+film)?'<a href="'+film+'">▶ 看造岛实录</a>　':''
+writeFileSync('预览/上岛图鉴.html',html.replace('<!-- ATLAS -->',link))
 console.log('图鉴已收录 '+pages.length+' 幅岛上实景。')

@@ -1,4 +1,5 @@
 import {createConversation} from './conversation.js'
+import {archipelagoViews,createArchipelago} from './archipelago.js'
 import {stopDictation} from './dictate.js'
 import {comparisonViews} from './comparison.js'
 import {visitor} from '../visit/host.js'
@@ -19,14 +20,14 @@ import {peopleViews} from './people.js'
 import {workViews} from './work.js'
 import {knowledgeViews} from './knowledge.js'
 import {extras} from './extras.js'
-const routes={visitor,...comparisonViews,...buildViews,...projectViews,trails,...relayViews,...councilViews,progress,retest,evaluations,exchange,...peopleViews,...workViews,...knowledgeViews,...extras}
+const routes={visitor,...archipelagoViews,...comparisonViews,...buildViews,...projectViews,trails,...relayViews,...councilViews,progress,retest,evaluations,exchange,...peopleViews,...workViews,...knowledgeViews,...extras}
 const keyIn=location.hash.slice(1)
 if(keyIn)history.replaceState(null,'','/')
 let session=keyIn||''
 try{session=session||localStorage.getItem('yiverse-access')||''}catch{}
 async function request(route,body,{signal}={}){
  let response
- try{response=await fetch('/api/'+route,{cache:'no-store',signal,method:body?'POST':'GET',headers:{'x-isle-key':session,...(body?{'content-type':'application/json'}:{})},body:body&&JSON.stringify(body)})}
+ try{response=await fetch('/api/'+route,{cache:'no-store',signal,keepalive:route==='island-forget',method:body?'POST':'GET',headers:{'x-isle-key':session,...(body?{'content-type':'application/json'}:{})},body:body&&JSON.stringify(body)})}
  catch{throw new Error('连不上风铃岛，请双击“启动懿世界”再试。')}
  if(['voice','device-kit'].includes(route)&&response.ok)return response.blob()
  const data=await response.json()
@@ -73,6 +74,7 @@ function mobilePanel(){
 }
 const titles={...Object.fromEntries(rooms.map((key,i)=>[key,roster[i].home])),home:'我的家',council:'议事厅',reading:'问津岛',makers:'工匠岛',memories:'拾光岛'}
 const setLocation=key=>{
+ if(key!=='frontier')ctx.coast.stop()
  room=key
  $('location').textContent=titles[key]||'风铃岛'
  $('leave').hidden=!room
@@ -90,6 +92,7 @@ function data(next){
  else $('fault').hidden=true
  const before=world?.party?.join()
  world?.config(state)
+ ctx.coast?.sync()
  if(before!==world?.party?.join())interaction()
  const news=messages(state).length
  if(news)$('news').dataset.count=news>99?'99+':news
@@ -218,6 +221,8 @@ function event(type,value){
  if(type==='room')setLocation(value)
  if(type==='action'){
   const id=world?.agendaId
+  if(room==='frontier'&&value.startsWith('plot:'))return ctx.coast.select(value.slice(5))
+  if(room==='frontier'&&value.startsWith('host:'))return ctx.coast.greet(value.slice(5))
   if(value.startsWith('plaza-guest-')){
    const guestId=value.slice('plaza-guest-'.length)
    if(!room&&world?.party.includes(guestId)&&state.guests.some(g=>g.id===guestId&&g.status==='active'))first('resident',{id:guestId})
@@ -239,7 +244,7 @@ function event(type,value){
 const ctx={
  state:()=>state,world:()=>world,room:()=>room,flat:()=>flat,
  open,first,repaint,pop,dismiss,request,post,setting,visit,roomOpen,building,
- talkRequest,talk:id=>dialog.open(id),bring:(id,n)=>dialog.bring(id,n),canTalk:()=>dialog?.enabled,sync:async()=>data(await request('state')),
+ talkRequest,dialogue:()=>dialog,talk:id=>dialog.open(id),bring:(id,n)=>dialog.bring(id,n),canTalk:()=>dialog?.enabled,sync:async()=>data(await request('state')),
  messages:()=>messages(state),interaction,titles,council,agendaId:()=>world?.agendaId
 }
 function clock(){
@@ -254,15 +259,17 @@ async function refresh(){
   const ver=await request('revision')
   if(!connection){say('风铃岛已重新连接');connection=true}
   const newDay=!!ver.day&&ver.day!==lastDay
-  if(!newDay&&ver.revision<=state.revision&&ver.queueFault===state.queueFault)return
+  const checking=state.providers.some(p=>p.checking)
+  if(!checking&&!newDay&&ver.revision<=state.revision&&ver.queueFault===state.queueFault)return
   const fresh=await request('state')
-  if(!newDay&&fresh.revision<=state.revision&&fresh.queueFault===state.queueFault)return
+  const settled=checking&&!fresh.providers.some(p=>p.checking)
+  if(!settled&&!newDay&&fresh.revision<=state.revision&&fresh.queueFault===state.queueFault)return
   lastDay=ver.day||dayKey()
   const prior=state
   data(fresh)
   const incoming=state.jobs.find(j=>['ready','blocked'].includes(j.status)&&!prior.jobs.some(a=>a.id===j.id&&a.status===j.status&&a.updated===j.updated))
   if(incoming&&!state.settings.quiet&&!dialog?.visible)say(incoming.status==='blocked'?'有一件事需要你处理':incoming.type==='chat'?'收到新的回答':'有一份新稿等你验收')
-  if(current&&['tasks','detail','news','chat','resident','timeline','exhibits','councilRecords','seat','network','project','projects','more','settings','progress','evaluations','pairDetail','comparisons'].includes(current.key)&&!current.params.editing){
+  if(current&&['tasks','detail','news','chat','resident','timeline','exhibits','councilRecords','seat','network','project','projects','more','settings','channels','progress','evaluations','pairDetail','comparisons','atlas','chartPage','seaside'].includes(current.key)&&!current.params.editing){
    if(document.activeElement?.closest('textarea,input,select')||$('sheet').querySelector('[aria-busy=true]')){
     waitingForEdit=current;$('updates').hidden=false
    }else repaint()
@@ -277,6 +284,7 @@ async function init(){
   try{session=(await request('pair',{})).session}
   catch(e){let old='';try{old=localStorage.getItem('yiverse-access')||''}catch{};if(!old)throw e;session=old}
  }
+ ctx.coast=createArchipelago(ctx)
  dialog=createConversation(ctx)
  data(await request('state'))
  try{if(keyIn)localStorage.setItem('yiverse-access',session)}catch{}
@@ -306,10 +314,13 @@ async function init(){
  bind('zoomIn',()=>world?.magnify(1.18));bind('zoomOut',()=>world?.magnify(.85))
  bind('reset',()=>{dismiss();world?.reset()})
  bind('mode',()=>first('camera'))
- bind('leave',()=>{dismiss();world?.leave()})
+ bind('leave',()=>ctx.coast.close())
  addEventListener('keydown',e=>{
   if(dialog.visible){dialog.key(e);return}
-  if(!current&&dialog.enabled&&e.key==='/'&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.target.closest('input,textarea,select,[contenteditable]')){e.preventDefault();dialog.open();return}
+  if(!current&&room==='frontier'&&e.key==='Escape'){
+   e.stopImmediatePropagation();e.preventDefault();ctx.coast.close();return
+  }
+  if(!current&&dialog.enabled&&e.key==='/'&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.target.closest('input,textarea,select,[contenteditable]')){e.preventDefault();ctx.coast.revise();return}
   if(e.key==='Escape'&&current){e.stopImmediatePropagation();e.preventDefault();pop()}
   if(e.key==='Tab'&&current&&$('view').inert){
    const tabs=[...$('panel').querySelectorAll('button:not(:disabled),a[href],summary,input,textarea,select')].filter(n=>n.getClientRects().length)

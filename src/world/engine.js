@@ -6,6 +6,7 @@ import {createVoyage} from '../voyage/voyage.js'
 import {createRooms} from '../rooms/rooms.js'
 import {roster,rooms,palette,active,latest} from '../shared/catalog.js'
 import {bot} from './town-bot.js'
+import {welcomeHosts} from './harbour-hosts.js'
 import {traveller} from './traveller.js'
 import {navigation,distance,travel,turn,placeMarks} from './navigation.js'
 import {plazaGuests,plazaParty,meetingSpot,plazaMarks} from './plaza.js'
@@ -107,7 +108,9 @@ export function createWorld({canvas,labels,emit,snapshot}){
   if(!stopped&&!room&&!panel&&!dialogue?.target&&plaza.visitors.some(g=>g.id===id))emit('action','plaza-guest-'+id)
  }
  function setParty(ids,refresh=false){
+  const previous=party
   party=plazaParty(ids,snapshot,refresh)
+  for(const i of previous)if(Number.isInteger(i)&&!party.includes(i))characters[i].restAtHome=2.5
   if(!plaza.sync(party,snapshot))return
   people=[...characters,...plaza.visitors]
   places=[...people,...landmarks]
@@ -265,15 +268,36 @@ export function createWorld({canvas,labels,emit,snapshot}){
   b.append(tip);labels.append(b)
   return b
  }
- function enter(key){
+ function enter(key,sceneOptions={}){
   dialogue?.clear()
   stopMove();direct=null
-  indoor.leave();indoor=key==='council'?hall:['makers','reading','memories'].includes(key)?sea:cabin
-  if(!indoor.enter(key,options))return
+  if(key==='frontier'&&room===key&&indoor===sea){
+   if(!sea.update({...options,...sceneOptions,welcomeHosts}))return false
+  }else{
+   indoor.leave();indoor=key==='council'?hall:['makers','reading','memories','frontier'].includes(key)?sea:cabin
+   if(!indoor.enter(key,key==='frontier'?{...options,...sceneOptions,welcomeHosts}:options)){leave();return false}
+  }
   room=key;marks.forEach(b=>b.remove())
   marks=(indoor.places?.()||indoor.spots()).map(spot=>label(labels,spot.title,()=>emit('action',spot.id),'room'))
+  if(key==='frontier')marks.forEach((b,i)=>{
+   const id=indoor.places()[i].id
+   const plot=sceneOptions.island.plots.find(p=>id==='plot:'+p.slot)
+   if(!plot)return
+   const name=document.createElement('span');name.textContent=plot.name
+   const index=roster.findIndex(a=>a.id===plot.host)
+   if(index>=0){
+    const face=document.createElement('img')
+    face.src='/face-'+index+'.png';face.alt='';face.width=24;face.height=24
+    b.replaceChildren(face,name)
+    b.title=plot.name+' · '+roster[index].name+' 接待'
+   }else b.replaceChildren(name)
+   b.classList.add('coast-mark')
+   b.setAttribute('aria-label',plot.name)
+   b.dataset.slot=plot.slot
+  })
   if(indoor===hall)marks.push(...hall.guestLabels().map(guestButton))
   emit('room',key)
+  return true
  }
  function leave(){
   stopMove();indoor.leave();room='';marks.forEach(b=>b.remove());marks=[];emit('room','')
@@ -336,6 +360,11 @@ export function createWorld({canvas,labels,emit,snapshot}){
  const pointer=e=>{
   const r=canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]
  }
+ // The canvas already picks the 3D target on pointerup. On a small screen
+ // WebKit can synthesize another click on a neighbouring DOM label, even
+ // when down and up both hit the canvas. Only consume canvas touch endings.
+ const finishTouch=e=>{if(e.cancelable)e.preventDefault()}
+ canvas.addEventListener('touchend',finishTouch,{passive:false})
  canvas.onpointerdown=e=>{
   if(e.button!==0||dialogue?.target)return
   if(panel){emit('dismiss');return}
@@ -426,9 +455,10 @@ export function createWorld({canvas,labels,emit,snapshot}){
    const target=atHome.clone()
    if(meeting)target.copy(meetingSpot(center,party.indexOf(i),party.length))
    if(follow)target.copy(h)
-   // Keep idle walks away from the centre during a guest gathering. People
-   // can still work or be visited. Routines resume on dismissal.
-   if(!duty&&!follow&&!meeting&&!work[i].job&&!plaza.visitors.length){
+   // Keep the plaza free for any gathering. Count the pause after a
+   // dismissal only once the returning resident has reached their cottage.
+   if(a.restAtHome>0&&!meeting&&!follow&&distance(p,atHome)<.14)a.restAtHome-=dt
+   if(!duty&&!follow&&!work[i].job&&!party.length&&!(a.restAtHome>0)){
     const {toward,side}=routine(i,t,hour,weather,!muted)
     if(toward){
      const v=center.clone().sub(atHome).normalize()
@@ -471,7 +501,8 @@ export function createWorld({canvas,labels,emit,snapshot}){
   const orbit=Math.atan2(sin(facing-view),cos(facing-view))*speed
   // A single swipe can deliver an entire turn between two slow frames.
   // Keep the visible island and its radial labels moving together.
-  const maxOrbit=muted||returning||direct||mode==='first'?PI:Math.min(.21,dt*5.25)
+  const step=w/height<.78?.13:.21
+  const maxOrbit=muted||returning||direct||mode==='first'?PI:Math.min(step,dt*5.25)
   view+=clamp(orbit,-maxOrbit,maxOrbit)
   lens+=(scale-lens)*speed
   if(Math.abs(scale-lens)<.00001)lens=scale
@@ -514,10 +545,17 @@ export function createWorld({canvas,labels,emit,snapshot}){
       tip.style.left=p.width*.5+clamp(p.x,max/2+6,w-max/2-6)-p.x+'px'
       return
      }
+     if(room==='frontier'){
+      // Leave clearance between adjacent anchors and the edge on a narrow phone.
+      const max=clamp(Math.min(w*.302,Math.max(83,Math.min(...points.filter(q=>q!==p&&Math.abs(p.y-q.y)<44).map(q=>Math.abs(q.x-p.x)-6)))),76,214)
+      const value=Math.floor(max)+'px'
+      if(b.style.maxWidth!==value)b.style.maxWidth=value
+     }
      const half=b.offsetWidth/2
      const x=clamp(p.x,half+6,w-half-6)
-     if(p.y<b.offsetHeight+5){b.hidden=true;return}
-     b.style.transform='translate('+Math.round(x)+'px,'+Math.round(p.y)+'px) translate(-50%,-100%)'
+     if(room!=='frontier'&&p.y<b.offsetHeight+5){b.hidden=true;return}
+     const y=room==='frontier'?Math.max(b.offsetHeight+7,p.y):p.y
+     b.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px) translate(-50%,-100%)'
     })
    }
    return
@@ -609,6 +647,7 @@ export function createWorld({canvas,labels,emit,snapshot}){
  }
  function stop(){
   stopped=true;cancelAnimationFrame(handle);observer.disconnect();removeEventListener('keydown',keydown)
+  canvas.removeEventListener('touchend',finishTouch)
   setParty([]);dialogue?.dispose();indoor.dispose();island.dispose();renderer.dispose();labels.replaceChildren()
  }
  canvas.addEventListener('webglcontextlost',()=>{stop();emit('fallback')},{once:true})

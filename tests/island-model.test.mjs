@@ -298,3 +298,16 @@ test('有明确问题的第一句可以直接讨论，找原话时仍然走书�
  assert.equal(exactRoute({message:'哪本书里说过什么叫 AI 原生？帮我找原文。'},{action:'翻书'}),'翻书')
  assert.equal(exactRoute({message:'请先问我一句，怎么让小组合作更顺畅。'},{action:'追问'}),'追问')
 })
+
+test('读书会要求每人一句时，两位伙伴的回答都限一句，不约束普通讨论',async t=>{
+ const {ask,questions}=sandbox(t)
+ for(const length of ['每人说一句','各用一句话','一人一句','每位只说1句话','各自给一句']){
+  const result=await ask('范德 和 Claude 一起讨论，这场读书会我们要聊的是怎样让孩子自己提出一个真问题？'+length+'。',null,
+   'F|范德|讨论','先让孩子观察落叶，找一点和昨天不同的地方。','留半分钟给不喜欢抢答的孩子。')
+  assert.equal(result.turns.length,2)
+  for(const {options} of questions.slice(-2))assert.match(options.grammar||'',/\{2,88\}/)
+ }
+ await ask('范德和 Claude 一起讨论，各自提一个观点并解释原因。',null,'F|范德|讨论','看落叶。自己发现问题。','我建议换个物品。拿一片新叶做比较。')
+ for(const {options} of questions.slice(-2))assert.equal(options.grammar,undefined)
+ await assert.rejects(ask('范德和 Claude 一起讨论读书方法。每人说一句。',null,'F|范德|讨论','看落叶。','等一等。想一想。'),/压到一句话/)
+})

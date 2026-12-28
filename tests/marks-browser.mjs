@@ -198,6 +198,14 @@ try{
  const walk=measure(walking,'走向六位成员')
  assert(walk.travel>.9&&walk.visitorTravel>.9,'未实际观测到旅人与居民转向')
  assert(walk.jump<17,'走动期间名签跳动')
+ // A completed tap on canvas must not also activate a nearby label.
+ await page.evaluate(()=>{
+   window.extraLabels=[]
+   document.querySelector('#labels').addEventListener('click',e=>{
+     const b=e.target.closest('[data-resident]')
+     if(b)window.extraLabels.push(b.dataset.resident)
+   },true)
+ })
  for(const member of [...roster].reverse()){
    await settled()
    const loc=await page.evaluate(id=>window.readNames().find(p=>p.id===id),member.id)
@@ -207,6 +215,7 @@ try{
    await page.waitForFunction(()=>window.probe.current().rows.every(m=>!m.line))
    await page.locator('#close').tap()
  }
+ assert.deepEqual(await page.evaluate(()=>window.extraLabels),[],'点脸时浏览器又点到了名签')
  // A synthetic busy row only changes the temporary browser fixture. Keep
  // every badge at its longest while rotating, without creating actual jobs.
  await settled()

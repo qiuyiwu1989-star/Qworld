@@ -7,6 +7,8 @@ import {dinghy,shore} from './shore.js'
 import {vegetation} from './flora.js'
 import {buildPlaces} from './places.js'
 import {memoryIsle} from './memories.js'
+import {frontier} from './frontier.js'
+import {validIsland} from './frontier-land.js'
 
 const {sin,hypot}=Math
 const boarding=2.5
@@ -29,17 +31,22 @@ function smooth(from,to,v){
   return t*t*(3-2*t)
 }
 function port(key,options,resume){
-  const k=kit(options),plan=schedules[key],makers=key==='makers'
-  const obstacles=[],coast=shore(k,plan.phase,plan.plots,key==='memories')
-  const places=plan.labels.map(([id,title])=>({id,title}))
-  if(key==='memories')memoryIsle(k,coast,plan.plots,places,obstacles)
+  const custom=key==='frontier',obstacles=[]
+  const k=kit(custom&&options.island.biome==='night'?{...options,night:true}:options)
+  let coast,places,layout
+  if(custom)({coast,places,layout}=frontier(k,obstacles))
   else{
-    buildPlaces(k,makers,plan.plots,places,obstacles)
-    vegetation(k,coast,makers,plan.plots,obstacles)
+    const plan=schedules[key],makers=key==='makers'
+    coast=shore(k,plan.phase,plan.plots,key==='memories')
+    places=plan.labels.map(([id,title])=>({id,title}))
+    if(key==='memories')memoryIsle(k,coast,plan.plots,places,obstacles)
+    else{
+      buildPlaces(k,makers,plan.plots,places,obstacles)
+      vegetation(k,coast,makers,plan.plots,obstacles)
+    }
   }
   const boat=dinghy(k)
   const free=p=>coast.inside(p)&&!obstacles.some(([x,z,r])=>(p.x-x)**2+(p.z-z)**2<r*r)
-  const route=navigation(free,.274)
   shadows(k.scene)
   k.bake()
   const {hero,feet}=traveller(k.scene);hero.name='风铃岛来客'
@@ -50,7 +57,11 @@ function port(key,options,resume){
   }))
   shade.rotation.x=-pi/2;k.scene.add(shade)
   const motion=options.motion!==false,heading={value:0},pos=hero.position
-  let timer=motion?(resume?.timer??0):boarding,walk=0,stride=0,steps=[],last=-1,input=V(),manual=0
+  // A private host factory is only supplied by the owner's 3D view.
+  // Visiting windows have no access to the roster or the owner's atlas.
+  const hosts=custom&&options.welcomeHosts?options.welcomeHosts({scene:k.scene,layout,coast,obstacles,hero,motion}):null
+  const route=navigation(free,.274)
+  let timer=motion&&!(custom&&options.preview)?(resume?.timer??0):boarding,walk=0,stride=0,steps=[],last=-1,input=V(),manual=0
   const ray=new T.Raycaster(),ground=new T.Plane(V(0,1,0),0)
   const camera=new T.OrthographicCamera(),focus=V()
   let points=[],width=1,height=1,half=1
@@ -146,10 +157,12 @@ function port(key,options,resume){
     shade.visible=timer>=2.087
     shade.position.set(pos.x,coast.height(pos)+.026,pos.z)
     for(const fn of k.frames)fn(clock,dt)
+    hosts?.tick(clock,dt)
   }
   function dispose(){
     // The traveller's materials are also used by the main island. Only the mesh
     // geometries here belong to this traveller instance.
+    hosts?.dispose()
     hero.removeFromParent()
     hero.traverse(m=>m.geometry?.dispose())
     k.dispose();steps=[];points=[]
@@ -159,10 +172,17 @@ function port(key,options,resume){
       stride,walk,steps:[...steps],destination:circle.position.clone(),last}
   }
   arrive(motion&&resume?.last>0?resume.last:0)
-  if(resume?.timer>=boarding){
+  if(resume?.timer>=boarding&&(!custom||free(resume.position))){
     pos.copy(resume.position);hero.rotation.y=resume.yaw
     heading.value=resume.heading;stride=resume.stride;walk=resume.walk
-    steps=resume.steps;circle.visible=!!steps.length;circle.position.copy(resume.destination)
+    steps=resume.steps
+    if(custom&&steps.length){
+      // New trees or buildings may interrupt the remaining path. Never walk
+      // through them or retain a marker on an inaccessible destination.
+      const end=steps.at(-1)
+      steps=free(end)?route(pos,end):[]
+    }
+    circle.visible=!!steps.length;circle.position.copy(resume.destination)
   }
   return {key,options,camera,scene:k.scene,save,tick,pick,resize,dispose,steer,spots:()=>points,places:()=>places}
 }
@@ -176,7 +196,7 @@ export function createVoyage({renderer,canvas,onAction}){
     current?.dispose();current=null
   }
   function enter(key,options={}){
-    if(!Object.hasOwn(schedules,key))return false
+    if(key==='frontier'?!validIsland(options.island):!Object.hasOwn(schedules,key))return false
     leave()
     current=port(key,{...options})
     resize()
@@ -186,8 +206,11 @@ export function createVoyage({renderer,canvas,onAction}){
   function update(changes={}){
     if(!current)return false
     if(Object.keys(changes).every(key=>changes[key]===current.options[key]))return true
-    const previous=current
-    current=port(previous.key,{...previous.options,...changes},previous.save())
+    const previous=current,options={...previous.options,...changes}
+    if(previous.key==='frontier'&&!validIsland(options.island))return false
+    const before=previous.options.island,after=options.island
+    const sameIsland=previous.key!=='frontier'||(before.id===after.id&&before.seed===after.seed)
+    current=port(previous.key,options,sameIsland?previous.save():undefined)
     previous.dispose()
     resize()
     return true

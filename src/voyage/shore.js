@@ -4,17 +4,22 @@ import {pi,tau,V,group,wood,cocoa,walnut,honey,ash,cream,chalk,gold,navy,red,tea
 
 const {sin,cos,hypot}=Math
 const axisX=8.46,axisZ=6.67
-const shape=(a,i)=>1+.047*sin(5*a+i)+.028*cos(9*a-i)+.023*cos(3*a)
+export function shape(a,i,edge){
+  const profile=1+.047*sin(5*a+i)+.028*cos(9*a-i)+.023*cos(3*a)
+  // Keep the boat channel clear and the pier connected even on deep coves.
+  if(!edge)return profile
+  return 1+(profile-1+edge.x+edge.y*cos(edge.z*a+edge.w))*Math.min(1,2.45*(1-cos(a)))
+}
 const boundary=(x,z,i)=>hypot(x/axisX,z/axisZ)-shape(Math.atan2(x/axisX,z/axisZ),i)
 
 // Both the solid shoreline and animated shallows use the same radial profile.
-function ocean(k,phase,memories){
-  const colors=memories
+export function ocean(k,phase,memories,style){
+  const colors=style?.sea??(memories
     ?k.night?[0x6590c9,0x364993,0x191d51,0xb2f6ff]:[0xb0f4ed,0x73c4e7,0x7185cc,0xfffbef]
     :k.night
     ?[0x328a9a,0x24628b,0x102e58,0xa3dded]
-    :[0x86efd4,0x3bcbcb,0x249ccb,0xffffe8]
-  const uniforms={time:{value:0},phase:{value:phase}}
+    :[0x86efd4,0x3bcbcb,0x249ccb,0xffffe8])
+  const uniforms={time:{value:0},phase:{value:phase},edge:{value:style?.edge||new T.Vector4(0,0,0,0)}}
   colors.forEach((c,i)=>uniforms[['wet','reef','ocean','white'][i]]={value:new T.Color(c)})
   const water=new T.Mesh(new T.PlaneGeometry(180,180),new T.ShaderMaterial({
     uniforms,
@@ -27,6 +32,7 @@ function ocean(k,phase,memories){
     fragmentShader:`
       varying vec2 ground;
       uniform vec3 wet,reef,ocean,white;
+      uniform vec4 edge;
       uniform float phase,time;
       float hash(vec2 n){
         vec3 h=fract(vec3(n.xyx)*vec3(.1031,.1030,.0973));
@@ -37,6 +43,10 @@ function ocean(k,phase,memories){
         vec2 q=ground/vec2(8.46,6.67);
         float a=atan(q.x,q.y);
         float s=length(q)-1.-.047*sin(5.*a+phase)-.028*cos(9.*a-phase)-.023*cos(3.*a);
+        if(edge.z>0.){
+          s-=edge.x+edge.y*cos(edge.z*a+edge.w);
+          s=mix(length(q)-1.,s,min(1.,2.45*(1.-cos(a))));
+        }
         float wave=.008*sin(a*17.+time)+.009*cos(8.*a-time*.8);
         float tide=s+wave+.005*sin(a*39.-time*.5);
         vec3 sea=mix(wet,reef,smoothstep(.17,.56,tide));
@@ -97,7 +107,7 @@ function pin(k,p,x,z){
   k.ring(p,cream,x,.465,z,.145,.029,true)
   k.ring(p,cream,x,.522,z,.145,.024,true)
 }
-function wharf(k){
+export function wharf(k){
   const p=group(k.scene,0,0,0)
   p.name='候船栈桥'
   for(let j=0;j<11;j++){

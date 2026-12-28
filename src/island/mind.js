@@ -9,6 +9,8 @@ import {statusRoute,inventedReport,companionSpot,fromLife,twoSides,measurable,wi
 import {missingTerms,spokenRevision} from './revision.js'
 import {choiceRequest,parseChoice} from './choice.js'
 import {planTeam,grouping} from './teamwork.js'
+import {constructionIntent,planConstruction} from './build.js'
+import {position,purpose,landscape} from '../shared/place-names.js'
 import {lookupShelf} from './shelf.js'
 import {mentions,requestedPeople,safetyIntent,islandTool} from './tools.js'
 
@@ -144,6 +146,26 @@ export function makeIsland({engine,library,infer,available}){
   const hint='你选了手帐第 '+v.n+' 稿。'+(v.output!==output?'长稿只带上这里显示的开头。':'')+'提问时只把这里的标题和正文交给本机千问。收下新稿会留下关联，原稿不变。'
   return {id,...snapshot,expires,turns:[],usage:[],trace:[],selected:true,kept:job.id,edition:v.n,hint,basis:'手帐原稿',canKeep:false}
  }
+ // Selecting an existing place gives one temporary turn a narrow, trusted
+ // context. The browser can never submit building definitions for approval.
+ function place(body){
+  must(plain(body)&&Object.keys(body).every(k=>['id','slot'].includes(k))&&typeof body.id==='string','请从群岛选择一座岛。')
+  const {settings,atlas}=engine.getState()
+  must(available()&&!settings.paused&&settings.limit&&settings.islandLimit,'本机对话暂不可用，请检查通道和设置。',409)
+  const island=atlas.islands.find(i=>i.id===body.id)
+  const picked=island?.plots.find(p=>p.slot===body.slot)
+  must(island&&(!Object.hasOwn(body,'slot')||picked),'这座岛或这处场所已经变化，请重开群岛。',409)
+  const name=picked?.name||island.name
+  const layout=island.plots.map(p=>position[p.slot]+'是「'+p.name+'」').join('，')
+  const output=picked?
+    '在「'+island.name+'」'+position[picked.slot]+'，'+role(picked.host).name+' 在「'+picked.name+'」接待，可以'+purpose[picked.action]+'。想怎么改？':
+    '这是「'+island.name+'」，'+landscape[island.biome]+'风景。'+(layout?layout+'。':'现在岛上还空着。')+'想让这里多点什么？'
+  const snapshot={speaker:'claude',sources:[],action:'造岛',message:'接着改「'+name+'」',output}
+  const site={island:structuredClone(island),version:atlas.version,slot:body.slot||'',proposed:false}
+  const id=ticket(),expires=now()+windowMs
+  remember(id,{expires,brief:{...snapshot,site}})
+  return {id,...snapshot,expires,turns:[],usage:[],trace:[],hint:'只带上这座岛的布局。说一句改动，先看预览。',basis:'选中的地方',canKeep:false}
+ }
  function keep(body){
   must(plain(body)&&Object.keys(body).length===1,'只能收下原稿')
   const frame=getFrame(body.id)
@@ -156,10 +178,18 @@ export function makeIsland({engine,library,infer,available}){
  function approve(body){
   must(plain(body)&&Object.keys(body).length===1,'确认时只接收本轮编号。')
   const frame=getFrame(body.id)
-  must(frame.invite&&['guest','project'].includes(frame.invite.kind),'邀请已处理或已失效。',409)
+  must(frame.invite&&['guest','project','build'].includes(frame.invite.kind),'提议已处理或已失效。',409)
   const {kind,fields}=frame.invite
   const settings=engine.getState().settings
   must(!settings.paused&&settings.limit&&settings.islandLimit,'对话已暂停。',409)
+  if(kind==='build'){
+   const result=engine.applyBuild(fields)
+   delete frame.invite
+   if(result.removed)delete frame.brief.site
+   else frame.brief.site={island:fields.island,version:result.version,slot:frame.brief.site.slot,proposed:false}
+   frame.brief.output=result.removed?'已收起「'+fields.island.name+'」。':'「'+fields.island.name+'」已保存在群岛。'
+   return {kind,...result}
+  }
   const approved=engine.action(kind,fields)
   delete frame.invite;delete frame.brief.pending;delete frame.brief.offerDraft
   return {kind,id:approved.id}
@@ -171,11 +201,18 @@ export function makeIsland({engine,library,infer,available}){
   return {ok:true}
  }
  async function speak(body,signal,emit=()=>{}){
-  must(plain(body)&&Object.keys(body).every(x=>['message','target','previous'].includes(x)),'只接收本轮问题、岗位和所选上文。')
+  must(plain(body)&&Object.keys(body).every(x=>['message','target','previous','shore'].includes(x)),'只接收本轮问题、岗位、所在岛和所选上文。')
   const message=string(body.message,1200),target=body.target?idOf(body.target):''
   if(body.target!==undefined)must(body.target===''||target,'请选岛上的常住伙伴')
   if(Object.hasOwn(body,'previous'))must(typeof body.previous==='string','请核对要延续的对话')
   const prior=body.previous?getFrame(body.previous).brief:null
+  let location
+  if(Object.hasOwn(body,'shore')){
+   const {atlas}=engine.getState()
+   const island=atlas?.islands.find(i=>i.id===body.shore)
+   must(island,'岛屿已变化，请重新从码头出发。',409)
+   location={island,version:atlas.version,slot:'',proposed:false}
+  }
   must(!busy,'另一位伙伴还在回答，请稍候。',409)
   must(available(),'这台电脑的离线千问未就绪。没有把问题交给外部模型。',503)
   const control=new AbortController(), combined=signal?AbortSignal.any([control.signal,signal]):control.signal
@@ -206,13 +243,24 @@ export function makeIsland({engine,library,infer,available}){
    const selected=await call(request.prompt,request.options)
    let choice
    try{choice=parseChoice(selected)}catch{must(false,'没弄清要请哪一位帮忙。你可以换个说法，或者直接点伙伴。',422)}
-   const action=exactRoute(context,choice)
+   // A visitor on their own island can just say “再加一座灯塔”. Physical
+   // context is never attached to ordinary chat, writing, or model routing.
+   const anchored=location&&(!prior||prior.action==='造岛'&&!prior.site?.proposed&&prior.site?.island.id!==location.island.id)
+   const task=constructionIntent(anchored?{...context,prior:{site:location}}:context,engine.getState().atlas)
+   if(task?.previousDraft){
+    prune()
+    task.back=frames.get(task.site.back)?.brief.site
+   }
+   const action=task?'造岛':exactRoute(context,choice)
    const flow=action==='讨论'?jointWork(message):null
-   let speaker=selectPerson(context,choice,action),sources=[],hint='',output='',offer=null,basis='判断',turns=[],invite
+   // Apply a spoken length request to the reviewer too. Keep quoted tasks
+   // like “让学生每人说一句” separate from directions to the two speakers.
+   const oneEach=action==='讨论'&&!flow&&/(?:^|[。？！，,!?\s、]|你们|两位|你俩|请|一人一边)(?:请)?(?:每人|每位(?:伙伴)?|一人|各自?)(?:只|就)?(?:说|答|用|讲|写|给|回|提)?(?:简短的?)?[一1]句/.test(message)
+   let speaker=selectPerson(context,choice,action),sources=[],hint='',output='',offer=null,basis='判断',turns=[],invite,site
    const say=async(actor,kind,instruction='')=>{
     stage(event(actor,kind==='挑错'?'正在找反例':kind==='翻书'?'正在核对出处':kind==='接力'?'接着上一稿修改':'在想怎么回应'))
     const me=role(actor)
-    const shortForm=kind!=='挑错'&&/(?:只[用要留说写需给能]?|缩[成到]|压[到成]|压缩成|改[为成]|精简成|写|给我|浓缩[到成]|限定为|限|不超过|控制在)(?:简短的?|最后的?|第)?(?:一句|1句)|一句话(?:就够|就好|即可|概括)|(?:只|就)留一句/.test(message)
+    const shortForm=oneEach||kind!=='挑错'&&/(?:只[用要留说写需给能]?|缩[成到]|压[到成]|压缩成|改[为成]|精简成|写|给我|浓缩[到成]|限定为|限|不超过|控制在)(?:简短的?|最后的?|第)?(?:一句|1句)|一句话(?:就够|就好|即可|概括)|(?:只|就)留一句/.test(message)
     const options={system:systemFor(me,kind),max:680,temp:.35}
     if(kind==='翻书'&&hint)instruction+='\n本机检索范围提示，请据此区分相关词与直接出处。\n'+hint
     if(kind==='备课'&&/开场|开头|导入|第一句话/.test(message)){
@@ -264,8 +312,10 @@ export function makeIsland({engine,library,infer,available}){
      instruction+='\n当成只供用户核对的文稿。只用对方明确说过的事实，不要虚构署名、日程同步、发送记录、提醒或收件人。'
     }
     if(shortForm&&!heading){
+     if(oneEach)instruction+='\n两位伙伴轮流说话。用你自己的口吻给出一个可以试的具体办法，尽量在 45 字以内。直接给建议，避免引用或复述对话。'
      instruction+='\n请只交一整句简体中文，可直接照着说，最多 88 字。不要前言、引号和解释。'
-     options.grammar='root ::= [^。？！!?\\n\\r“”]{2,88} [。？！!?]'
+     const skip=oneEach?'「」『』‘’"《》（）【】()':''
+     options.grammar='root ::= [^。？！!?\\n\\r“”'+skip+']{2,88} [。？！!?]'
     }
     let prompt
     const spoken=kind==='接力'&&shortForm&&!heading&&spokenRevision(message,prior)
@@ -324,7 +374,22 @@ export function makeIsland({engine,library,infer,available}){
     steps.push({actor,tool:'本机千问 · '+kind,output:text})
     return text
    }
-   if(['入职','立项'].includes(action)||action==='分工'&&grouping(message)){
+   if(task){
+    // Withdrawing the proposal also retires earlier versions of that island.
+    // A stale tab or "就这样" must not resurrect a declined operation.
+    if(task.discard)for(const frame of frames.values()){
+     if(frame.brief.site?.island.id!==task.discard||!frame.brief.site.proposed)continue
+     delete frame.invite
+     delete frame.brief.site
+    }
+    speaker=target||'claude'
+    stage(event(speaker,task.reply?'在核对码头和航线':'在画岛上的风景和场所'))
+    const plan=await planConstruction(task,call)
+    output=plan.output;hint=plan.hint||'';offer=plan.offer||null
+    invite=plan.invite;site=plan.site
+    if(invite)stage(event(names.guide,'在核对位置、招牌和每处能做的事'))
+    basis=invite?'群岛草图 · 未落成':'我的群岛'
+   }else if(['入职','立项'].includes(action)||action==='分工'&&grouping(message)){
     stage(event(speaker,action==='入职'?'在想合适的试做任务':action==='立项'?'在梳理目标和人选':'在匹配岛上伙伴的专长'))
     const prepared=await planTeam(action,context,call)
     output=prepared.output
@@ -397,14 +462,27 @@ export function makeIsland({engine,library,infer,available}){
    const manuscript=action==='挑错'&&prior&&['接力','备课','写作','翻书'].includes(prior.action)
     ?{actor:prior.speaker,text:brief(prior.output,730),kind:prior.action}
     :flow?{actor:turns[0].actor,text:brief(turns[0].text,730),kind:flow.kind}:undefined
+   // Keep a link between live drafts, never a recursive copy. It disappears
+   // on expiry, forgetting, approval or cancellation. It never enters a model.
+   let retired
+   if(site?.proposed&&invite?.kind==='build'){
+    const same=prior?.site?.proposed&&!prior.site.remove&&prior.site.island.id===site.island.id
+    if(same&&!task.revisit&&!task.previousDraft&&!site.remove)site.back=prior.site.source||body.previous
+    if(task.previousDraft&&same){
+     retired=prior.site.source||body.previous
+     const superseded=frames.get(retired)
+     if(superseded){delete superseded.invite;delete superseded.brief.site}
+    }
+    site.source=id
+   }
    const snapshot={message,output,speaker,sources,action,...(manuscript?{manuscript}:{})}
    const speakers=[...new Set(turns.map(t=>t.actor))]
-   remember(id,{speakers,expires,token,brief:{...snapshot,reviewText:flow?turns[1].text:'',pending:invite?action:'',offerDraft:invite},draft,invite})
-   return {id,...snapshot,offer,hint,basis,turns,canKeep,handoff:!!parent,expires,usage,trace:trace.map(({actor,label})=>({actor,label}))}
+   remember(id,{speakers,expires,token,brief:{...snapshot,...(site?{site}:{}),reviewText:flow?turns[1].text:'',pending:invite&&!task?action:'',offerDraft:task?undefined:invite},draft,invite})
+   return {id,...snapshot,offer,hint,basis,turns,canKeep,...(task?.discard?{discard:task.discard}:{}),...(retired?{retired}:{}),handoff:!!parent,expires,usage,trace:trace.map(({actor,label})=>({actor,label}))}
   }finally{
    busy=null
    if(!closed)engine.finishIsland(token,{usage,stopped:true})
   }
  }
- return {bring,keep,speak,approve,forget,clear,get working(){return !!busy}}
+ return {bring,place,keep,speak,approve,forget,clear,get working(){return !!busy}}
 }

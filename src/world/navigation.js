@@ -80,11 +80,18 @@ export function placeMarks(items,avoid,w,h,dt=.04){
   const previous=m.last
   const connected=previous&&Math.hypot(previous.ax-m.ax,previous.ay-m.ay)<64
   // Remember the relative displacement, never a stale absolute screen point.
-  const mix=connected?keep:0
   const x0=m.ax+m.dx,y0=m.ay+m.dy
+  // A passer-by can leave a caption trapped on the far side of a face.
+  // Re-anchor only after a large displacement and a clear margin, so a
+  // small edge motion never toggles between two otherwise valid positions.
+  const far=connected&&Math.abs(previous.x-previous.ax-previous.dx)>Math.max(78,m.width*1.5)
+  const clear=far&&x0>=L&&x0<=R&&y0>=top&&y0<=bottom&&boxes.every(a=>
+    x0+half+5<=a.left||x0-half-5>=a.right||y0+2<=a.top||y0-m.height-2>=a.bottom)
+  const mix=connected&&!clear?keep:0
   const x=clamp(x0+(connected?previous.x-previous.ax-previous.dx:0)*mix,L,R)
   const y=clamp(y0+(connected?previous.y-previous.ay-previous.dy:0)*mix,top,bottom)
-  let best=Infinity
+  let best=Infinity,limit=false,px,py
+  const radius=14
   function candidate(cx,cy){
    const score=(cx-x)**2+(cy-y)**2*1.13
    if(score>=best)return
@@ -92,18 +99,25 @@ export function placeMarks(items,avoid,w,h,dt=.04){
   }
   function scan(cy){
    if(cy<top||cy>bottom||(cy-y)**2*1.13>=best)return
-   let start=L
+   let start=L,right=R
+   if(limit){
+    const dx2=radius**2-(cy-py)**2
+    if(dx2<0)return
+    const dx=Math.sqrt(dx2)
+    start=Math.max(L,px-dx);right=Math.min(R,px+dx)
+    if(start>right)return
+   }
    for(const a of boxes){
     // Keep strict edges for faces and controls. Captions already have a
     // 3px gap. Test their lower edge in the same coordinates as scan()
     // so subtracting the height cannot round a valid slot out of reach.
     if(cy<=a.top||(a.padded?cy>=a.bottom+m.height:cy-m.height>=a.bottom))continue
-    const end=Math.min(a.left-half,R)
+    const end=Math.min(a.left-half,right)
     if(start<=end)candidate(clamp(x,start,end),cy)
     start=Math.max(start,a.right+half)
-    if(start>R)return
+    if(start>right)return
    }
-   candidate(clamp(x,start,R),cy)
+   candidate(clamp(x,start,right),cy)
   }
   scan(y)
   if(best>.0001){
@@ -113,6 +127,23 @@ export function placeMarks(items,avoid,w,h,dt=.04){
    }
   }
   if(best===Infinity)continue
+  // On a phone the full status badge swings around its owner's face.
+  // Prefer a short, unobstructed step relative to that moving face. If the
+  // entire reachable disk is blocked, keep the original collision-free slot.
+  if(m.around&&connected&&!clear){
+   px=m.ax+previous.x-previous.ax;py=m.ay+previous.y-previous.ay
+   const d=Math.hypot(m.x-px,m.y-py)
+   if(d>radius){
+    const fallbackX=m.x,fallbackY=m.y
+    limit=true;best=Infinity
+    scan(py+(fallbackY-py)*radius/d)
+    scan(py);scan(y)
+    for(const a of boxes){
+     scan(a.top);scan(a.bottom+m.height)
+    }
+    if(best===Infinity){m.x=fallbackX;m.y=fallbackY}
+   }
+  }
   const box={padded:true,left:m.x-half-3,right:m.x+half+3,top:m.y-m.height-3,bottom:m.y+3}
   let i=boxes.length
   while(i>0&&boxes[i-1].left>box.left)i--

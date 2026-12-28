@@ -86,7 +86,7 @@ async function lab(t,{providers=[channel],infer,available=true}={}){
 }
 test('会话凭据、来源、同源提交和请求类型全部在推理前核验',async t=>{
  const x=await lab(t)
- for(const route of ['island-talk','island-keep','island-forget','dictation']){
+ for(const route of ['island-talk','island-keep','island-forget','island-place','island-approve','undo-build','dictation']){
   for(const [headers,status] of [
    [{'x-isle-key':null},401],[{'x-isle-key':'synthetic-invalid'},401],
    [{origin:null},403],[{origin:'https://example.invalid'},403],[{'content-type':'text/plain'},415]
@@ -97,7 +97,7 @@ test('会话凭据、来源、同源提交和请求类型全部在推理前核�
  }
  await x.json('island-talk?provider=codex',{message:userText},400)
  await x.json('island-talk',{message:'q'.repeat(190000)},413)
- for(const name of ['beginIsland','finishIsland','keepIsland'])await x.json(name,{},404)
+ for(const name of ['beginIsland','finishIsland','keepIsland','applyBuild','build'])await x.json(name,{},404)
  assert.equal(x.calls.length,0)
  assert.equal((await x.state()).islandCalls,0)
 })
@@ -445,4 +445,106 @@ test('备课保留范德查到的证据和 Claude 原稿，两份岗位贡献来
  assert.equal(state.islandCalls,1)
  assert.equal(state.calls,0)
  assert.equal(x.calls.length,2)
+})
+
+const sketch='纸帆岛|海岸\n中间|书屋|潮声书屋|海蓝|开圆桌|范德'
+const buildRequest='在海边建一间蓝屋顶书屋，叫潮声书屋，能和范德开读书会。'
+const design=()=>({infer:call=>success(call.selector?'C|Claude|设计':sketch)})
+test('建岛只接受服务器持有的这一版草图，一次确认，一个版本，不收草稿和请求原文',async t=>{
+ const x=await lab(t,design())
+ const first=await x.talk({message:buildRequest})
+ const change=await x.talk({message:'往左挪一点，换成朱红屋顶。',previous:first.id})
+ assert.equal(change.action,'造岛')
+ assert.equal(change.offer.kind,'build')
+ assert.equal(change.canKeep,false)
+ assert.equal(change.offer.island.plots[0].slot,'left')
+ assert.equal(change.offer.island.plots[0].color,'coral')
+ assert.equal(change.offer.island.plots[0].host,'fande')
+ assert.equal(change.offer.island.plots[0].action,'meet')
+ const before=await x.state()
+ assert.equal(before.atlas.islands.length,0)
+ assert.equal(before.events.length,0)
+ assert.doesNotMatch(JSON.stringify(await x.json('backup')),/潮声|纸帆|朱红|读书会/)
+ await x.json('island-keep',{id:change.id},409)
+ await x.json('island-approve?remove=true',{id:change.id},400)
+ await x.json('island-approve',{id:change.id,island:change.offer.island},400)
+ await x.json('island-approve',{id:change.id,remove:true},400)
+ await x.json('island-place',{id:change.offer.island.id},409)
+ const saved=await x.json('island-approve',{id:change.id})
+ assert.equal(saved.state.atlas.version,1)
+ assert.deepEqual(saved.state.atlas.islands,[change.offer.island])
+ assert.equal(saved.state.jobs.length,0)
+ assert.equal(saved.state.events.length,1)
+ assert.doesNotMatch(JSON.stringify(saved.state.events),/潮声|纸帆/)
+ await x.json('island-approve',{id:change.id},409)
+ await x.json('island-approve',{id:first.id},409)
+ const q=await x.talk({previous:change.id,message:'把岛名改成潮汐湾。'})
+ assert.equal(q.offer.island.name,'潮汐湾')
+ assert.equal(q.offer.island.id,saved.result.id)
+ await x.json('undo-build',{version:0},409)
+ await x.json('undo-build',{version:1,undo:before.atlas},400)
+ const undone=await x.json('undo-build',{version:1})
+ assert.equal(undone.state.atlas.islands.length,0)
+ assert.equal(undone.state.atlas.undo,null)
+ await x.json('island-approve',{id:q.id},409)
+ assert.equal((await x.state()).atlas.version,2)
+})
+test('改建只携带点选的这座岛。清除上文或关闭本机对话后旧图失效，原岛仍在',async t=>{
+ const x=await lab(t,design())
+ const create=async message=>{
+  const q=await x.talk({message})
+  return (await x.json('island-approve',{id:q.id})).result.id
+ }
+ const id=await create(buildRequest)
+ await create('造一座岛，叫白羽岛，先不要建房子。')
+ const before=await x.state()
+ await x.json('island-place',{id,slot:'left'},409)
+ await x.json('island-place',{id,slot:'center',extra:{seed:2}},400)
+ await x.json('island-place',{id,slot:'__proto__'},409)
+ await x.json('island-place?apply=1',{id},400)
+ const p=await x.json('island-place',{id,slot:'center'})
+ assert.equal(x.calls.length,4)
+ assert.equal(p.output.includes('潮声书屋'),true)
+ const d=await x.talk({message:'移到右边，改为由小邱接待。',previous:p.id})
+ assert.equal(d.offer.island.plots[0].host,'hermes')
+ assert.match(x.calls.at(-1).prompt,/纸帆岛/)
+ assert.doesNotMatch(x.calls.at(-1).prompt,/白羽岛/)
+ await x.json('island-forget',{ids:[d.id]})
+ await x.json('island-approve',{id:d.id},409)
+ const q=await x.talk({previous:p.id,message:'换成粉色的屋顶。'})
+ await x.json('settings',{values:{paused:true}})
+ await x.json('island-place',{id},409)
+ await x.json('settings',{values:{paused:false}})
+ await x.json('island-approve',{id:q.id},409)
+ assert.deepEqual((await x.state()).atlas,before.atlas)
+})
+test('草图格式出错或夹带未允许的用途、脚本、额外建筑时不产生确认入口',async t=>{
+ let draft
+ const x=await lab(t,{infer:call=>success(call.selector?'C|Claude|设计':draft)})
+ for(draft of ['<script>|海岸',sketch.replace('开圆桌','发给客户'),sketch.replace('范德','陌生人'),sketch.replace('潮声书屋','../local'),sketch+'\n中间|书屋|潮声|海蓝|开圆桌|范德\n中间|画室|天晴|海蓝|开圆桌|范德\n中间|书屋|秘密|海蓝|开圆桌|范德']){
+  const result=await x.talk({message:buildRequest},'error')
+  assert.match(result,/草图/)
+ }
+ const s=await x.state()
+ assert.ok(s.islandUsage.every(u=>u.stopped))
+ assert.equal(s.atlas.islands.length,0)
+})
+
+test('重返自建岛后当面说“再加”只修改眼前这座岛，普通提问不把该岛塞进模型',async t=>{
+ const x=await lab(t,design())
+ const initial=await x.talk({message:buildRequest})
+ const {result}=await x.json('island-approve',{id:initial.id})
+ const shore=result.id
+ const next=await x.talk({message:'在书屋旁边再加个花园。',shore})
+ assert.equal(next.offer.mode,'edit')
+ assert.equal(next.offer.island.id,shore)
+ assert.equal(next.offer.island.plots.length,2)
+ assert.equal((await x.state()).atlas.islands[0].plots.length,1)
+ assert.doesNotMatch(x.calls.at(-2).prompt,/纸帆岛/)
+ assert.match(x.calls.at(-1).prompt,/纸帆岛/)
+ await x.talk({message:'给一个社团写句欢迎词。',shore})
+ assert.doesNotMatch(x.calls.at(-1).prompt,/纸帆岛|潮声书屋/)
+ const count=x.calls.length
+ for(const bad of ['missing','__proto__',{id:shore},[]])await x.talk({message:'再来一个',shore:bad},'error')
+ assert.equal(x.calls.length,count)
 })

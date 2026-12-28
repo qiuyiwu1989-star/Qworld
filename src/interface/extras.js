@@ -12,6 +12,7 @@ function more(c){
  item('待办与来信',(s.todos||[]).filter(t=>!t.done).length+' 件待办　·　'+c.messages().length+' 条未读','news','mail'),
  item('建设手帐','按 64 项计划试用，记录哪些好用、哪些还得改','buildboard','flag'),
  item('登岛指南','拜访 '+a.visited.length+' / 6　·　看海 '+a.stamps.length+' / 6','help','compass'),
+ item('我的群岛',s.atlas?.islands.length?'已开通 '+s.atlas.islands.length+' 条航线 · 继续逛逛或改建':'说出想去的地方，让伙伴搭一座岛','atlas','boat'),
  item('码头与邻岛','读书、创造，或去拾光岛回忆','voyage','boat'),
  line('议事厅','围坐一桌，点成员看本次发言',()=>c.council(),'next','people'),
  item('召集圆桌','先写下自己的判断，再分别问大家','meet','people'),
@@ -57,6 +58,7 @@ function map(c){
  line(c.titles[key],i===6?short(a.desk):roster[i].name+' · '+roster[i].role,()=>c.building(i),'next',i===6?'home':'path'),
  !c.flat()&&link('直达',()=>c.roomOpen(key)))),
  line('南岸码头','问津岛 · 工匠岛 · 拾光岛',()=>c.open('voyage'),'next','boat'),
+ line('我的群岛','和伙伴造岛，或去看看以前建的地方',()=>c.open('atlas'),'next','compass'),
  !c.flat()&&btn('回到全岛视角',()=>{c.dismiss();c.world().reset()}))
 }
 const roomsFlat={
@@ -76,6 +78,7 @@ function voyage(c){
  line('问津岛','读一段书，和伙伴聊聊，写下自己的判断。',()=>c.roomOpen('reading'),'next','book'),
  line('工匠岛','看风车转动，试一件工具，再去展馆看成果。',()=>c.roomOpen('makers'),'next','flag'),
  line('拾光岛','翻旅行相册，去琥珀树下整理记忆，在天文台看成长。',()=>c.roomOpen('memories'),'next','star'),
+ line('我的群岛',c.state().atlas?.islands.length?'你已经开通 '+c.state().atlas.islands.length+' 条航线':'描述一个愿望，和伙伴建第一座岛',()=>c.open('atlas'),'next','boat'),
  line('打开参观窗口','只分享风景，15 分钟内可结束',()=>c.open('visitor'),'next','home'),
  !c.flat()&&btn('沿小路走到海边',()=>c.world().sail(),'secondary','boat'))
 }
@@ -174,11 +177,11 @@ function backup(c,a){
  }
  c.render('备份与恢复',note('当前共 '+s.jobs.length+' 条委托和对话，'+s.memories.length+' 条记忆。'),
  primary('下载本机存档',save,'download'),
- wrap('callout',p('存档是明文文件，可能包含私密内容，请妥善保管。'),note('包含岛上工作、记忆、偏好和事件。不含登录凭据、设备签收、外援邀请、书架及旧交接快照。')),
+ wrap('callout',p('存档是明文文件，可能包含私密内容，请妥善保管。'),note('包含岛上工作、群岛布局、记忆、偏好和事件。不含登录凭据、设备签收、外援邀请、书架及旧交接快照。')),
  title('恢复手帐'),note('仅使用自己保存的可信文件。选择后会先校验和预览，确认前不更改当前存档。每日额度与已用次数保留。'),
  field('选择本机备份',picker),
  s.hasRollback&&row(btn('预览上次恢复前的存档',()=>inspect()),link('移除旧副本',async()=>{if(confirm('永久移除上一次恢复前的旧副本？此操作无法撤销。')){await c.post('purgeRollback');c.open('backup',{},true)}})),
- preview&&wrap('tinted',title(a.data?'备份预览':'撤销恢复预览'),p(time(preview.updated)),p(preview.jobs+' 条委托和对话，'+preview.memories+' 条记忆，'+preview.projects+' 个项目，'+preview.todos+' 件待办，'+preview.checkins+' 条试用，'+preview.events+' 条记录。'),
+ preview&&wrap('tinted',title(a.data?'备份预览':'撤销恢复预览'),p(time(preview.updated)),p(preview.jobs+' 条委托和对话，'+preview.memories+' 条记忆，'+preview.projects+' 个项目，'+preview.todos+' 件待办，'+(preview.islands||0)+' 座自建岛，'+preview.checkins+' 条试用，'+preview.events+' 条记录。'),
  row(primary('确认恢复',apply),btn('放弃',()=>c.open('backup',{},true)))))
 }
 export const extras={settings,backup,help,map,camera,climate,more,decor,voyage,flatRoom,soundPanel,speak}

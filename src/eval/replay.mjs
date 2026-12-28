@@ -9,6 +9,7 @@ import * as work from '../runtime/work.js'
 import {createLibrary} from '../library/index.js'
 import {definition,skill} from '../shared/catalog.js'
 import {cases} from './cases.mjs'
+import {files as sources} from './manifest.mjs'
 import report from './report.json' with {type:'json'}
 
 const byId=new Map(cases.map(c=>[c.id,c]))
@@ -20,10 +21,6 @@ const outdated='题库或执行程序已更新。请重新构建报告、重启�
 const shape=(value,keys)=>value && typeof value==='object' && !Array.isArray(value) &&
   Object.keys(value).length===keys.length && keys.every(k=>Object.hasOwn(value,k))
 
-// Match the source manifest used in snapshots.mjs. File names are constants,
-// never taken from the request, the saved selection, or even report metadata.
-const sources=['src/runtime/work.js','src/runtime/engine.js','src/runtime/store.js',
-  'src/shared/catalog.js','src/runtime/roster.js','src/runtime/island-turn.js']
 const digest=value=>createHash('sha256').update(value).digest('hex')
 const fingerprint=files=>digest(JSON.stringify(files.map(path=>[path,readFileSync(new URL('../../'+path,import.meta.url),'utf8')])))
 function checkBuild(body) {

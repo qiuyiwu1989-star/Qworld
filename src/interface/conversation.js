@@ -1,6 +1,7 @@
 import {$,el,btn,icon,input,wrap,note,short,say,error,external,copy,disclose} from './dom.js'
 import {roster,rooms,role,palette,safeURL,providerName} from '../shared/catalog.js'
 import {dictate,stopDictation} from './dictate.js'
+import {buildExample} from '../shared/place-names.js'
 
 const prompts=[
  ['把两份方案摆在一起，你最想先看哪里变了？','交接设计稿时，最容易遗漏什么？'],
@@ -125,6 +126,18 @@ export function createConversation(c){
  }
  function leave(fn){close();fn()}
  function remember(result){
+  if(result.retired){
+   const item=history.find(v=>v.id===result.retired)
+   if(item?.offer?.kind==='build'&&!item.offer.done){
+    item.offer=null;item.basis='已退回上一版';item.hint='这一版已撤回。'
+   }
+  }
+  if(result.discard){
+   for(const item of history)if(item.offer?.kind==='build'&&item.offer.island.id===result.discard&&!item.offer.done){
+    item.offer=null;item.basis='草图已放下';item.hint='这一版已取消。'
+   }
+   c.coast.discard(result.discard)
+  }
   if(history.length>=32){
    const gone=history.shift()
    c.request('island-forget',{ids:[gone.id]}).catch(()=>{})
@@ -148,6 +161,42 @@ export function createConversation(c){
    remember(result)
    open()
   }finally{inFlight=false}
+ }
+ // Keep the rest of the page's conversation available in history. A selected
+ // island, just like a selected draft, is explicitly brought into this turn.
+ async function design(id,slot){
+  if(abort||inFlight||parked){say('先看看伙伴的回信，再来改建这里。');return}
+  if(!enabled()||allow()){say(allow()||'本机千问还没就绪。',true);return}
+  const where=c.room(),page=$('sheet').firstElementChild
+  inFlight=true
+  try{
+   const result=await c.request('island-place',slot?{id,slot}:{id})
+   if(active||c.room()!==where||!$('panel').hidden&&$('sheet').firstElementChild!==page){
+    c.request('island-forget',{ids:[result.id]}).catch(()=>{})
+    return
+   }
+   remember(result)
+   open()
+  }finally{inFlight=false}
+ }
+ function cue(text=buildExample,id=''){
+  if(!enabled()||allow()){say(allow()||'本机千问还没就绪。',true);return}
+  if(parked||inFlight||abort){say('伙伴还在忙，等回信后再来。');return}
+  if(draft.trim()&&text&&draft.trim()!==text.trim()&&!confirm('用这句开头替换输入框里的草稿？'))return
+  if(text)draft=text
+  if(old())purge()
+  theme='fresh';chosen=id
+  open()
+  chosen=id;theme='fresh'
+  compose(true)
+  greeting?.setSelectionRange?.(draft.length,draft.length)
+ }
+ function resume(frame){
+  if(abort||parked||inFlight)return say('先看完这一轮对话。')
+  if(!history.includes(frame)||frame.expires<=Date.now())return say('草图已过期，请重新描述想要的地方。',true)
+  history=history.filter(x=>x!==frame).concat(frame)
+  theme='';chosen=''
+  open()
  }
  function open(id=''){
   if(active||!enabled())return
@@ -244,7 +293,9 @@ export function createConversation(c){
     const mapOnly=offer.kind==='door'&&c.flat()
     if(mapOnly)answer.append(note('平面模式不能在门口停留。我可以给你看地图，你自己决定什么时候进去。'))
     const nextLabel=mapOnly?'只看地图':offer.label
-    lastOffer=action(offer.done?(offer.done.kind==='project'?'打开项目':'查看试岗'):offer.used?'已记下':nextLabel,()=>followOffer(offer))
+    const build=offer.kind==='build'
+    lastOffer=action(build?(offer.done?(offer.done.removed?'回到群岛':'去岛上'):nextLabel):offer.done?(offer.done.kind==='project'?'打开项目':'查看试岗'):offer.used?'已记下':nextLabel,()=>followOffer(offer))
+    if(build){lastOffer.id='previewBuild';lastOffer.classList.add('keep')}
     if(offer.kind==='confirm'){lastOffer.id='confirmTalk';lastOffer.classList.add('keep')}
     lastOffer.disabled=!!offer.used
     choices.append(lastOffer)
@@ -266,6 +317,7 @@ export function createConversation(c){
    answer.replaceChildren(el('div',firstLine,'talk-welcome'))
    answer.scrollTop=0
    choices.append(action(chosen?'试着问一句':'帮我备课',()=>fill(example)))
+   if(!chosen)choices.append(action('一起造岛',()=>fill(buildExample),'boat'))
    if(!chosen)choices.append(action('谁在等我？',()=>sendMessage('手帐里有什么事情等我拍板？')))
    else if(pending.length)choices.append(action('看手边的稿子',()=>leave(()=>c.first('detail',{id:pending[0].id}))))
    choices.append(action('找伙伴',()=>openPage('people'),'people'))
@@ -276,12 +328,12 @@ export function createConversation(c){
   }
   if(locked){
    if(locked.includes('用完')&&result){
-    for(const b of choices.querySelectorAll('button:not(#keepTalk):not(#confirmTalk)'))if(!result.kept)b.remove()
+    for(const b of choices.querySelectorAll('button:not(#keepTalk):not(#confirmTalk):not(#previewBuild)'))if(!result.kept)b.remove()
     choices.append(action('去设置',()=>leave(()=>c.first('settings'))))
    }else choices.replaceChildren(action('去设置',()=>leave(()=>c.first('settings'))))
    inputBar.replaceChildren(note(locked));return
   }
-  greeting=input(draft,result?'接着这件事说，或另起新话题…':'想到什么，直接说吧…',()=>adjust(),1,1200)
+  greeting=input(draft,result?.action==='造岛'?'试试“右边再加一座灯塔”…':result?'接着这件事说，或另起新话题…':'想到什么，直接说吧…',()=>adjust(),1,1200)
   greeting.id='talkInput';greeting.setAttribute('aria-label','和伙伴说句话')
   greeting.autocomplete='off';greeting.spellcheck=false
   greeting.onkeydown=e=>{
@@ -333,6 +385,7 @@ export function createConversation(c){
    nodes.push(el('h2','这句话交给了谁？'),
     note('本机千问 Qwen3-4B 负责理解和写作。几个岗位可以接力，同一个模型会有共同盲点。'),
     note('只带上这里选中的上一轮和相关书架材料。根据复核意见改稿时，会一起带上可见的受评原稿。询问进度只在本机统计，不将手帐全文交给模型。没有外发或自动采纳。'),
+    note('选中一座岛改建时，本机千问会看到这座岛的名字、风景和场所。确认后才把布局写进本机存档。'),
     note('每轮最多三次本机推理。重新打开页面会清除对话。想保留哪一稿，请在半小时内点「收进手帐」。'),
     note('今天已聊 '+(s.islandCalls||0)+' / '+s.settings.islandLimit+' 轮。只记录本机使用量。'))
    if(item)nodes.push(el('h2','上一次怎么做的'),...item.trace.map(t=>note(role(t.actor).name+'　'+t.label)),note(item.usage.map(u=>'输入 '+u.input+' · 输出 '+u.output+' tokens').join(' / ')))
@@ -361,6 +414,19 @@ export function createConversation(c){
  }
  async function followOffer(offer){
   const {kind,key}=offer
+  if(kind==='example')return fill(buildExample)
+  if(kind==='sail')return leave(()=>c.coast.sail(key))
+  if(kind==='sketch'){
+   const prior=history.slice().reverse().find(h=>h.offer?.kind==='build'&&!h.offer.done)
+   if(prior)return leave(()=>c.coast.preview(prior))
+   return say('请重新描述想要的地方。')
+  }
+  if(kind==='build'){
+   const frame=last()
+   if(!frame||frame.offer!==offer||inFlight)return
+   if(offer.done)return leave(()=>offer.done.removed?c.first('atlas'):c.coast.sail(offer.done.id))
+   return leave(()=>c.coast.preview(frame))
+  }
   if(kind==='confirm'){
    const frame=last()
    if(offer.done)return leave(()=>offer.done.kind==='project'?c.first('project',{id:offer.done.id}):c.first('guests'))
@@ -430,6 +496,7 @@ export function createConversation(c){
   abort=controller
   warning=''
   const original=draft
+  let scenery
   pendingDraft=draft||message
   if(draft.trim()===message)draft=''
   screen.classList.add('talk-wait')
@@ -444,11 +511,13 @@ export function createConversation(c){
   setSpeaker(chosen||previous?.speaker||'hermes','working')
   live.textContent='本机处理中'
   try{
-   const result=await c.talkRequest({message,target:chosen,previous:previous?.id||''},controller.signal,e=>{
+   const shore=c.coast.shore
+   const result=await c.talkRequest({message,target:chosen,previous:previous?.id||'',...(shore?{shore}:{})},controller.signal,e=>{
     if((active||parked)&&abort===controller)receiving(e)
    })
    if(controller.signal.aborted||(!active&&!parked)||abort!==controller)return
    remember(result)
+   if(result.offer?.kind==='build'&&!parked&&active)scenery=result
   }catch(e){
    if(abort===controller&&(active||parked)){
     warning=controller.signal.aborted?'已停下，问题还在。':e instanceof TypeError?'没能连接这座岛。你的问题还在这里。':e.message
@@ -464,7 +533,10 @@ export function createConversation(c){
      update()
     }
     try{await c.sync()}catch{}
-    if(active&&!abort){compose();update()}
+    if(active&&!abort){
+     if(scenery&&last()===scenery)leave(()=>c.coast.preview(scenery))
+     else{compose();update()}
+    }
    }
   }
  }
@@ -486,5 +558,5 @@ export function createConversation(c){
   }
  }
  window.addEventListener('pagehide',()=>{close();purge();draft='';chosen='';theme=''})
- return {open,close,key,update,bring,onReturn(text){returnNotice=text},get visible(){return active},get enabled(){return enabled()}}
+ return {open,close,key,update,bring,design,cue,resume,has:frame=>history.includes(frame)&&frame.expires>Date.now(),onReturn(text){returnNotice=text},get visible(){return active},get enabled(){return enabled()}}
 }
