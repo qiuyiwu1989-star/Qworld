@@ -1,5 +1,7 @@
 import {el,btn,primary,line,row,p,title,note,copy,time,tag,short,tab,link,select,field,input,wrap,disclose,empty,say,external,dot} from './dom.js'
 import {roster,rooms,role,focusOf,palette,skill,skills,statuses,providerName,active,latest} from '../shared/catalog.js'
+import {currentLine} from './activity.js'
+import {isWorkJob} from '../shared/presence.js'
 const portrait=i=>{
  if(i<0)return el('b','客','tag')
  const n=el('img','','portrait');n.src='/face-'+i+'.png';n.alt=''
@@ -8,9 +10,9 @@ const portrait=i=>{
 }
 const skillFor=id=>skills.find(k=>k.lead===id&&!['round','write'].includes(k.id))?.id||'write'
 function status(s,id){
- const doing=s.jobs.find(j=>j.team.includes(id)&&active(j.status))
+ const doing=s.jobs.find(j=>isWorkJob(j)&&j.team.includes(id)&&active(j.status))
  if(doing)return statuses[doing.status]
- const waiting=s.jobs.filter(j=>j.owner===id&&j.type!=='chat'&&['blocked','ready'].includes(j.status))
+ const waiting=s.jobs.filter(j=>isWorkJob(j)&&j.owner===id&&j.type!=='chat'&&['blocked','ready'].includes(j.status))
  return waiting.length?waiting.length+' 项待看':'查看分工'
 }
 function partners(s){
@@ -27,6 +29,7 @@ export function teamPicker(s,a,update,all=false){
 function people(c){
  const s=c.state(),vis=s.settings.visited
  c.render('风铃岛居民',row(tag('已拜访 '+vis.length+' / 6'),tag('码头纪念章 '+s.settings.stamps.length)),note(c.flat()?'点成员查看工作与能力。':'点名字前去拜访。你可以在居民家门口发起真实工作，也可以约他去海边。'),
+ line('大家在忙什么','看进展、找伙伴，或翻开正在等你的稿子。',()=>c.open('activity'),'next','circle'),
  ...roster.map((r,i)=>line(r.name+' · '+r.role,r.home+'　'+status(s,r.id),()=>c.visit(i),'next',portrait(i))),
  ...s.guests.filter(r=>r.status!=='retired').map(r=>line(r.name+' · '+r.role,r.status==='trial'?'候选 · 等待试岗':'小岛岗位',()=>c.open('resident',{id:r.id}),'next','people')),
  row(primary('组建小队',()=>c.open('team'),'people'),btn('登记新岗位',()=>c.open('guests'),'secondary','peoplePlus')),
@@ -47,8 +50,9 @@ function resident(c,{id}){
   c.repaint()
  })
  const proof=r.qualification&&jobs.find(j=>j.id===r.qualification.job)
- const doing=jobs.find(j=>active(j.status)||['ready','changes','blocked'].includes(j.status))
+ const doing=jobs.find(j=>isWorkJob(j)&&(active(j.status)||['ready','changes','blocked'].includes(j.status)))
  c.render(r.name+' · '+r.role,row(portrait(i),wrap('grow',p(r.description||r.goal))),
+ currentLine(c,id),
  row(i>=0&&c.canTalk?.()?primary('当面聊聊',()=>c.talk(id),'chat'):primary('聊一聊',()=>c.open('chat',{id}),'chat'),btn(i<0?r.status==='trial'?'发起试做':'交办任务':'交办 · '+skill(skillId).label,()=>c.open('compose',{skill:skillId,owner:id}),'secondary','paper')),
  i>=0&&c.canTalk?.()&&link('选通道或看往期对话',()=>c.open('chat',{id})),
  i>=0&&row(!c.flat()&&btn(buddy?'结束同行':'一起散步',()=>{c.world().accompany(buddy?-1:i);c.interaction()}),btn('进'+r.home,()=>c.roomOpen(rooms[i])),joinButton()),

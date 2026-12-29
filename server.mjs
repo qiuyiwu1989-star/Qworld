@@ -1,6 +1,7 @@
 import {recheck} from './src/eval/replay.mjs'
 import {createVisits} from './src/visit/server.mjs'
 import {createRelay} from './src/device/index.js'
+import {roleEvidence} from './src/device/evidence.js'
 import {speech} from './src/bridge/voice.js'
 import {dictationStatus,dictateLocally} from './src/bridge/dictation.js'
 import {generate,stopQwen,localProbe} from './src/bridge/qwen.js'
@@ -15,7 +16,7 @@ import {createLibrary} from './src/library/index.js'
 import {readWorkLinks} from './src/library/links.mjs'
 import {createEngine} from './src/runtime/engine.js'
 import {openStore,backup,must,string,plain,InputError} from './src/runtime/store.js'
-import {dayKey,textProviders} from './src/shared/catalog.js'
+import {dayKey,textProviders,role} from './src/shared/catalog.js'
 const root=fileURLToPath(new URL('.',import.meta.url))
 export const portNumber=47826
 const readJSON=(name,empty)=>existsSync(name)?JSON.parse(read(name,'utf8')):empty
@@ -120,6 +121,13 @@ export async function serve({port=portNumber,folder=join(root,'local'),dir=join(
     if(route==='dictation')return reply(res,200,dictationStatus())
     if(route==='visit')return reply(res,200,visits.info())
     if(route==='relay')return reply(res,200,devices().list())
+    if(route==='role-evidence'){
+     const id=params.get('role')
+     const person=role(id,store.state.guests)
+     must(params.size===1&&person&&(!person.status||person.status==='active'),'请从在岗伙伴这里查看接力记录',404)
+     const available=relay||existsSync(join(folder,'device','relay.sqlite'))
+     return reply(res,200,roleEvidence(available?devices().list():{devices:[],tickets:[]},id))
+    }
     if(route==='device-kit'){
      must(existsSync(join(dir,'device.zip')),'暂时没有设备工具包',404)
      return reply(res,200,read(join(dir,'device.zip')),'application/zip')

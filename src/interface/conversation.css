@@ -150,3 +150,8 @@
 
 #dock.talk-ready .talkGlyph img{display:block;width:27px;height:27px;border-radius:50%;padding:1px;background:#fdf1ce}
 @media(max-width:880px){#dock.talk-ready .talkGlyph img{width:22px;height:22px}}
+
+.talk-work{display:grid;width:100%;grid-template-columns:minmax(0,1fr) 18px;text-align:left;justify-items:start;gap:2px 8px;border-top:1px solid #d9d8bf;border-radius:0;padding:12px 4px;margin-top:8px;font-size:15px;font-weight:500;line-height:1.45;overflow-wrap:anywhere}
+.talk-work strong{color:var(--pine);font-size:13px}
+.talk-work span,.talk-work .note{grid-column:1;white-space:normal;margin:0}
+.talk-work svg{grid-column:2;grid-row:1/4;align-self:center}

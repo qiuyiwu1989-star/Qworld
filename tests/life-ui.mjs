@@ -1,0 +1,260 @@
+// BROWSER=webkit node tests/life-ui.mjs. A single assignment, two islands and a fresh return.
+// All names and results are synthetic. Both providers are gated in this test.
+import {setTimeout as wait} from 'node:timers/promises'
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {registerHooks} from 'node:module'
+import {existsSync,globSync} from 'node:fs'
+import {mkdtemp,rm} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join,resolve} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {createLibrary} from '../src/library/index.js'
+
+process.umask(0o077)
+process.env.YIVERSE_QWEN_DISABLED='1'
+process.env.YIVERSE_VOICE_DISABLED='1'
+const root=fileURLToPath(new URL('../',import.meta.url))
+const client=process.env.BROWSER||'webkit'
+assert.ok(['webkit','chromium'].includes(client))
+if(!process.env.PLAYWRIGHT_BROWSERS_PATH&&existsSync(join(root,'local/webkit')))
+ process.env.PLAYWRIGHT_BROWSERS_PATH=join(root,'local/webkit')
+const {webkit,chromium}=await import('playwright-core')
+const bin=process.env.PLAYWRIGHT_BROWSERS_PATH
+const shell=bin&&bin!=='0'&&globSync('chromium_headless_shell-*/**/chrome-headless-shell',{cwd:bin}).sort((a,b)=>b.localeCompare(a,'en',{numeric:true}))[0]
+const chrome=process.env.CHROMIUM_PATH||(shell?resolve(bin,shell):undefined)
+const links=new URL('../src/library/links.mjs',import.meta.url).href
+const hook=registerHooks({load(url,context,next){
+ if(url===links)return {format:'module',shortCircuit:true,source:'export const readWorkLinks=()=>()=>null'}
+ return next(url,context)
+}})
+const {serve}=await import('../server.mjs').finally(()=>hook.deregister())
+const browser=await (client==='webkit'?webkit.launch({executablePath:process.env.WEBKIT_PATH}):
+ chromium.launch({executablePath:chrome,args:['--disable-background-networking','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']}))
+const failures=[]
+
+const preview=process.env.QWORLD_LIFE_PREVIEW?await mkdtemp(join(tmpdir(),'yi-life-scenes-')):null
+if(preview)console.log('临时验收图',preview)
+const course='一节关于潮汐的课'
+const task='潮水退去以后，沙滩上留下了什么？'
+const secret='只留下给自己的问题，周三再想想'
+const first='请你沿着湿沙走十步，观察水线的变化。用手边的树枝，在沙上标出上一道浪的位置。'
+const revision='拍下岸边同一块石头，十分钟后再拍一张。'
+const paid='请猜猜看，海水每次都能碰到岸边的同一颗小石子吗？'
+const response=text=>({text,usage:{input:30,output:20,usd:0}})
+const place=(name,venue,kind='library')=>({id:randomUUID(),name,seed:473,biome:'coast',plots:[
+ {venueId:randomUUID(),slot:'center',kind,name:venue,color:'mint',host:'fande',action:'library'}]})
+const islands=[place('拾光岛','潮汐书屋'),place('南风岛','海风画室','studio')]
+async function until(check,why){
+ for(let i=0;i<300;i++){if(check())return;await wait(28)}
+ throw Error(why)
+}
+async function visit(flat,offline=false){
+ const folder=await mkdtemp(join(tmpdir(),'yi-life-'))
+ let page,app,context,stage='启动',released=false
+ const title=offline?'无模型':flat?'手机平面':'桌面3D'
+ const gate=Promise.withResolvers()
+ const begin=()=>{if(!released){released=true;gate.resolve()}}
+ const release=async()=>{begin();await until(()=>current().status==='ready','没有交回稿件 '+current()?.status)}
+ const errors=[],prompts=[],turns=[],writes=[]
+ const size=flat?{width:320,height:568}:{width:1280,height:800}
+ const shot=async key=>{
+  if(preview&&page&&!page.isClosed())await page.screenshot({path:join(preview,title+'-'+key+'.png'),timeout:5000})
+ }
+ const state=()=>app.engine.getState()
+ const current=()=>state().jobs.find(j=>j.title===task)
+ const post=(action,data)=>app.engine.action(action,data)
+ const q=s=>page.locator(s)
+ const press=target=>flat?target.tap():target.click()
+ const click=id=>press(q('#'+id))
+ const btn=name=>q('#sheet').getByRole('button',{name,exact:typeof name==='string'})
+ const tap=name=>press(btn(name))
+ const panel=async key=>{
+  await q('#panel[data-page="'+key+'"]').waitFor()
+  assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#sheet,#panel,.deskEntry,.savedPage,.crewResults,.pageMark,.isleReport,.talk-work')].filter(n=>n.scrollWidth>n.clientWidth+2).map(n=>n.id||n.className)),[],key+' 发生溢出')
+ }
+ const text=()=>q('#sheet').innerText()
+ const talk=async message=>{
+  await q('#talkInput').fill(message)
+  await click('sendTalk')
+ }
+ async function arrive(){
+  page=await context.newPage()
+  page.setDefaultTimeout(8000)
+  page.on('pageerror',e=>errors.push(e.message.slice(0,150)))
+  page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+new URL(r.url()).pathname)})
+  page.on('dialog',async d=>{errors.push('意外确认 '+d.message());await d.dismiss()})
+  if(flat)await page.addInitScript(()=>{
+   const get=HTMLCanvasElement.prototype.getContext
+   HTMLCanvasElement.prototype.getContext=function(t,...args){return /webgl/i.test(t)?null:get.call(this,t,...args)}
+  })
+  const r=await fetch(app.origin+'/api/launch',{method:'POST',redirect:'error',headers:{origin:app.origin,'content-type':'application/json','x-isle-key':app.key},body:'{}'})
+  assert.equal(r.status,200)
+  await page.goto(app.origin+'/#join='+(await r.json()).ticket)
+  await q('#start').waitFor({state:'hidden',timeout:30000})
+  assert.equal(await q('#flat').isVisible(),flat)
+  assert.equal(page.url(),app.origin+'/')
+  assert.match(await page.title(),/Qworld/)
+ }
+ try{
+  app=await serve({port:0,folder,dir:join(root,'dist'),history:{at:'',items:[]},library:createLibrary([]),
+   providers:offline?[]:[{name:'qwen',ready:true,maxChars:4800}],
+   async model(provider,prompt){
+    if(offline)throw Error('未接入通道')
+    prompts.push(prompt)
+    await gate.promise
+    return response(prompts.length===1?first:revision)
+   },
+   async islandModel(prompt,signal,opts){
+    turns.push(prompt)
+    if(offline)throw Error('未接入通道')
+    return response(opts?.grammar?.startsWith('root ::= action')?'C|Claude|文案':paid)
+   }})
+  post('settings',{values:{time:'day',motion:false}})
+  context=await browser.newContext({viewport:size,isMobile:flat,hasTouch:flat,reducedMotion:'reduce',permissions:[],serviceWorkers:'block'})
+  await context.route('**/*',r=>{
+   const request=r.request(),u=new URL(request.url()),path=u.pathname
+   if(u.origin!==app.origin){errors.push('未经允许的外部请求');return r.abort()}
+   if(request.method()!=='GET'){
+    writes.push(path)
+    if(!/^\/api\/(?:pair|island-(?:talk|keep|bring|forget)|continuity|settings)$/.test(path)){errors.push(path);return r.abort()}
+   }
+   return r.continue()
+  })
+  if(!offline){
+   for(const [i,island] of islands.entries())app.engine.applyBuild({island,version:i,remove:false})
+   const projectId=post('project',{action:'create',name:course,goal:'学生自己找到一个问题',lead:'fande',team:['fande'],due:''}).id
+   const data={type:'task',skill:'write',provider:'qwen',title:task,goal:'给出一分钟的海滩观察开场',context:'海边的自然课',
+    team:['fande'],owner:'fande',projectId,projectUpdated:state().projects[0].updated}
+   post('submit',{...data,confirmation:post('preview',data).key})
+   await until(()=>prompts.length===1,'未能开始任务 '+current()?.status)
+  }
+  await arrive()
+  stage='从居民找到工作与回执'
+  if(!flat){
+   const fande=q('#labels .person').filter({hasText:'范德'})
+   await fande.filter({hasText:'忙碌'}).waitFor()
+   await shot('工作中')
+  }
+  await click('people');await tap(/大家在忙什么/);await panel('activity')
+  await tap('找伙伴')
+  await q('.crewSearch input').fill('范德')
+  assert.equal(await q('.crewResults button').count(),1)
+  await tap(/范德 ·/);await panel('onDuty')
+  if(!offline)assert.match(await text(),/正在处理/)
+  await tap(/核对设备签收/);await panel('evidence')
+  await q('#sheet').getByText(/还没有已登记的独立设备/).waitFor()
+  await shot('签收')
+  await click('close')
+  if(offline){
+   assert.equal(prompts.length+turns.length+state().jobs.length,0);assert.deepEqual(errors,[])
+   return
+  }
+  stage='在岗提问，离开页面后交稿'
+  await click('talk');await talk('范德现在在忙什么？')
+  await q('.talk-work').waitFor()
+  assert.match(await q('.talk-reply').innerText(),/正在处理/)
+  assert.equal(turns.length,0)
+  await shot('当面问')
+  await page.close()
+  assert.equal(current().status,'running')
+  await release()
+  assert.equal(prompts.length,1)
+  assert.equal(state().jobs.length,1)
+  const read=structuredClone(state().read)
+  await arrive()
+  stage='回岛查看进展'
+  await click('talk');await talk('我不在的时候发生了什么？')
+  await q('.talk-work').waitFor()
+  assert.match(await q('.talk-reply').innerText(),/1 份/)
+  assert.deepEqual(state().read,read)
+  assert.equal(turns.length,0)
+  await shot('回岛')
+  await press(q('.talk-work'));await panel('detail')
+  assert.ok((await text()).includes(first))
+  await tap(/留在桌上/);await panel('deskPick');await tap(/一节关于潮汐/);await panel('deskSave')
+  await q('#sheet textarea').fill(secret)
+  assert.ok(!state().continuity?.bookmarks.length)
+  await tap('确认留书签');await panel('desk')
+  assert.equal(state().continuity.bookmarks[0].question,secret)
+  assert.equal(state().continuity.links.length,0)
+  for(const [i,island] of islands.entries()){
+   stage='关联'+island.name
+   await tap('关联岛上的场所');await panel('deskPlaces')
+   await tap(new RegExp(island.name));await panel('deskChange')
+   assert.equal(state().continuity.links.length,i)
+   await tap('确认关联');await panel('desk')
+   assert.equal(state().continuity.links.length,i+1)
+  }
+  await shot('两个地方')
+  await page.close()
+  stage='后来又有一稿'
+  const id=current().id
+  post('decision',{id,n:1,status:'ready',action:'changes',note:'改个角度'})
+  const data={id,n:1,status:'changes',feedback:'请从石头说起'}
+  post('submit',{...data,confirmation:post('preview',data).key})
+  await until(()=>current().versions.at(-1).status==='ready','没有收到第二稿')
+  assert.equal(prompts.length,2)
+  await arrive()
+  stage='从另一座岛的场所进来'
+  await click('seaMap');await panel('seaChart')
+  await tap('去自建岛「拾光岛」')
+  if(flat){
+   await panel('chartPage');await tap(/潮汐书屋/)
+  }else{
+   await q('#view[data-coast=live]').waitFor()
+   const venue=q('#labels').getByRole('button',{name:/潮汐书屋/})
+   await venue.waitFor()
+   await shot('到书屋')
+   await press(venue)
+  }
+  await panel('seaside')
+  await press(q('.deskEntry'));await panel('desk')
+  assert.ok((await text()).includes(secret))
+  assert.ok((await text()).includes(first))
+  assert.match(await text(),/另有第 2 稿/)
+  assert.ok(!(await text()).includes(revision))
+  assert.equal(state().continuity.bookmarks[0].n,1)
+  await shot('原稿')
+  stage='带着原稿继续聊'
+  assert.equal(turns.length,0)
+  await tap('一起聊这一稿');await q('#talkInput').waitFor()
+  await talk('沿用这份原稿写一句可以直接念的开场白')
+  const save=q('#conversation').getByRole('button',{name:'留在项目里'})
+  await save.waitFor()
+  assert.ok(turns.some(prompt=>prompt.includes(first)))
+  assert.ok(!turns.concat(prompts).some(prompt=>prompt.includes(secret)||prompt.includes(revision)))
+  assert.equal(state().jobs.length,1)
+  await shot('接着聊')
+  await press(save);await panel('deskPick');await tap(/一节关于潮汐/);await panel('deskSave')
+  await tap('确认收稿并留书签');await panel('desk')
+  assert.equal(state().jobs.length,2)
+  assert.equal(state().projects[0].tasks.length,2)
+  assert.equal(current().versions.length,2)
+  assert.notEqual(state().continuity.bookmarks[0].jobId,id)
+  assert.ok((await text()).includes(paid))
+  assert.equal(writes.filter(p=>p==='/api/island-keep').length,1)
+  assert.equal(writes.filter(p=>p==='/api/continuity').length,3)
+  assert.equal(writes.filter(p=>p==='/api/island-talk').length,1)
+  assert.equal(state().memories.length,0)
+  assert.deepEqual(errors,[])
+ }catch(e){
+  await shot('出错').catch(()=>{})
+  const visible=page&&!page.isClosed()?await page.locator('body').innerText({timeout:800}).catch(()=>''):''
+  console.error(title,stage,errors,visible.slice(-420),e.message.slice(0,580))
+  failures.push(title+' '+stage+' '+e.stack.split('\n').find(x=>x.includes('life-ui.mjs')))
+ }finally{
+  begin()
+  await context?.close()
+  await app?.close()
+  await rm(folder,{recursive:true,force:true})
+ }
+ console.log(client,title,stage)
+}
+try{
+ await visit(false)
+ await visit(true)
+ await visit(true,true)
+ assert.deepEqual(failures,[])
+ console.log('通过 · 工作与签收、离开后交付、原稿随行、收稿一次和无模型查询')
+}finally{await browser.close()}

@@ -3,6 +3,7 @@ import {roster,role,names,latest,statuses,providerName,active,dayKey,palette,ski
 import {teamPicker} from '../interface/people.js'
 import {dateField} from '../interface/work.js'
 import {handoffs,transferTotals} from './links.js'
+import {projectStation} from './worktable.js'
 export {handoffs} from './links.js'
 const projects=s=>s.projects||[]
 const projectBy=(s,id)=>projects(s).find(p=>p.id===id)
@@ -229,6 +230,7 @@ function project(c,a){
  const due=item.due&&item.due<dayKey()&&open
  c.render(item.name,row(tag(open?'进行中':'已归档'),tag('已采纳 '+accepted(jobs)+' / '+formal(jobs).length),item.due&&tag((due?'已过期 ':'复查 ')+item.due,due?'warn':'')),
  p(item.goal),note('项目负责人　'+name(s,item.lead)+' · 待处理 '+pending.length+' 项'),
+ projectStation(c,item),
  item.team.length>1&&rosterChart(s,item.team,links(item.team,item.lead),selected?.id,id=>{a.selected=id;c.repaint()},'分工'),
  selected&&wrap('tinted',el('b',selected.name+' · '+selected.role),note(selected.deliverable||selected.goal),link('查看岗位',()=>c.open('resident',{id:selected.id}))),
  note('连线表示项目分工。成员能看到的材料仍由每一份委托单独指定。'),

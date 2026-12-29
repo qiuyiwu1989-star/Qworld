@@ -1,18 +1,22 @@
 import {el,btn,primary,line,row,p,title,note,copy,time,tag,short,tab,link,select,field,input,wrap,disclose,empty,say,external,download,safely} from './dom.js'
 import {roster,rooms,active,dayKey,providerName} from '../shared/catalog.js'
 import {soundPanel,speak} from './sound.js'
+import {isAssignment} from '../shared/presence.js'
 
 function more(c){
  const s=c.state(),a=s.settings
  const item=(name,info,key,glyph)=>line(name,info,()=>c.open(key),'next',glyph)
- const next=s.jobs.find(j=>!j.trial&&j.type!=='chat'&&['blocked','ready','changes'].includes(j.status))
+ const next=s.jobs.find(j=>isAssignment(j)&&['blocked','ready','changes'].includes(j.status))
  c.render('我的手帐',
  wrap('tinted',el('b','今天想弄清什么？'),p(a.desk==='今天我想弄清什么？'?'在岛上找到一位伙伴，带着一个问题回家。':a.desk),row(link('写下心愿',()=>c.open('decor')),link('写日记',()=>c.open('diary')))),
  next&&line('接着上次的委托',short(next.title),()=>c.open('detail',{id:next.id}),'next','paper'),
+ item('大家在忙什么','工作、交接和未读进展','activity','circle'),
+ item('项目书签',s.continuity?.bookmarks?.length?'回到上次留下的 '+s.continuity.bookmarks.length+' 页':'把原稿和你的问题一起留在桌上','bookmarks','book'),
  item('待办与来信',(s.todos||[]).filter(t=>!t.done).length+' 件待办　·　'+c.messages().length+' 条未读','news','mail'),
- item('建设手帐','懿世界 64 项 · Qworld 世界生成引擎 7 项','buildboard','flag'),
+ item('建设手帐','Qworld · 应用与协作 64 项，造岛引擎 7 项','buildboard','flag'),
  item('登岛指南','拜访 '+a.visited.length+' / 6　·　看海 '+a.stamps.length+' / 6','help','compass'),
  item('我的群岛',s.atlas?.islands.length?'已开通 '+s.atlas.islands.length+' 条航线 · 继续逛逛或改建':'说出想去的地方，让伙伴搭一座岛','atlas','boat'),
+ item('群岛航海图','从这里出发，直接到下一座岛','seaChart','compass'),
  item('码头与邻岛','读书、创造，或去拾光岛回忆','voyage','boat'),
  line('议事厅','围坐一桌，点成员看本次发言',()=>c.council(),'next','people'),
  item('召集圆桌','先写下自己的判断，再分别问大家','meet','people'),
@@ -53,6 +57,7 @@ function map(c){
  const a=c.state().settings
  c.render('风铃岛地图',
  note(c.flat()?'点地点查看可进行的活动。':'点地点沿小路走过去。点「直达」可直接进屋。'),
+ line('群岛航海图','风铃岛、三座邻岛和你的岛屿',()=>c.open('seaChart'),'next','boat'),
  line('广场议事厅','组队、开会、逐席听取意见',()=>c.council(),'next','people'),
  ...[...rooms,'home'].map((key,i)=>wrap('placeRow',
  line(c.titles[key],i===6?short(a.desk):roster[i].name+' · '+roster[i].role,()=>c.building(i),'next',i===6?'home':'path'),
@@ -70,11 +75,13 @@ const actions={decor:'换布置',diary:'写日记',tasks:'看委托',library:'�
 function flatRoom(c,{key}){
  const i=rooms.indexOf(key)
  c.render(c.titles[key],note('平面模式 · 屋里的活动都在这里。'),
+ ['reading','makers','memories'].includes(key)&&line('群岛航海图','从这里直达另一座岛',()=>c.open('seaChart',{room:key}),'next','boat'),
  i>=0&&line('拜访 '+roster[i].name,roster[i].role,()=>c.visit(i),'next','chat'),
  ...roomsFlat[key].map(k=>line(actions[k],'',()=>c.open(k))),row(btn('去其他地方',()=>c.first('map')),btn('回到岛上',c.dismiss)))
 }
 function voyage(c){
  c.render('风铃岛码头',note('三座邻岛和风铃岛共用你的手帐。航行不连接外网。'),
+ line('群岛航海图','看看各岛的方位，再选一处靠岸。',()=>c.open('seaChart'),'next','compass'),
  line('问津岛','读一段书，和伙伴聊聊，写下自己的判断。',()=>c.roomOpen('reading'),'next','book'),
  line('工匠岛','看风车转动，试一件工具，再去展馆看成果。',()=>c.roomOpen('makers'),'next','flag'),
  line('拾光岛','翻旅行相册，去琥珀树下整理记忆，在天文台看成长。',()=>c.roomOpen('memories'),'next','star'),
@@ -182,6 +189,7 @@ function backup(c,a){
  field('选择本机备份',picker),
  s.hasRollback&&row(btn('预览上次恢复前的存档',()=>inspect()),link('移除旧副本',async()=>{if(confirm('永久移除上一次恢复前的旧副本？此操作无法撤销。')){await c.post('purgeRollback');c.open('backup',{},true)}})),
  preview&&wrap('tinted',title(a.data?'备份预览':'撤销恢复预览'),p(time(preview.updated)),p(preview.jobs+' 条委托和对话，'+preview.memories+' 条记忆，'+preview.projects+' 个项目，'+preview.todos+' 件待办，'+(preview.islands||0)+' 座自建岛，'+preview.checkins+' 条试用，'+preview.events+' 条记录。'),
+ note((preview.bookmarks||0)+' 份项目书签，'+(preview.venueLinks||0)+' 处项目关联，含可随撤销恢复的关联。'),
  row(primary('确认恢复',apply),btn('放弃',()=>c.open('backup',{},true)))))
 }
 export const extras={settings,backup,help,map,camera,climate,more,decor,voyage,flatRoom,soundPanel,speak}

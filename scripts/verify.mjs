@@ -75,7 +75,7 @@ try{
  if(mode==='full')for(const suite of ['rooms','voyage','council','relay-ui','plaza-motion'])await run('chromium / '+suite,['tests/'+suite+'.mjs'])
  if(mode!=='unit'){
   const suites=mode==='smoke'?['walk']:['walk','review-ui','comparison-ui','project-ui','crew-ui','follow-ui','shelf-ui','visit-ui','voice-ui','plan','plan-entry','island-journey','marks-browser','dictate-browser','conversation-ui','dialogue-scene','talk-world','archipelago-ui','qworld-voyage','qworld-ui']
-  if(mode==='full')suites.push('qworld-sample')
+  if(mode==='full')suites.push('qworld-sample','sea-chart-ui','life-ui')
   for(const suite of suites)for(const engine of ['webkit','chromium'])await run(engine+' / '+suite,['tests/'+suite+'.mjs'],engine)
  }
  report.complete=true

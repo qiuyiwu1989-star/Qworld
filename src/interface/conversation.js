@@ -2,6 +2,8 @@ import {$,el,btn,icon,input,wrap,note,short,say,error,external,copy,disclose} fr
 import {roster,rooms,role,palette,safeURL,providerName} from '../shared/catalog.js'
 import {dictate,stopDictation} from './dictate.js'
 import {buildExample} from '../shared/place-names.js'
+import {activity} from './activity.js'
+import {islandQuestion,activitySummary,isAssignment} from '../shared/presence.js'
 
 const prompts=[
  ['把两份方案摆在一起，你最想先看哪里变了？','交接设计稿时，最容易遗漏什么？'],
@@ -154,12 +156,13 @@ export function createConversation(c){
   if(!enabled()||allow()){say(allow()||'本机千问还没就绪。',true);return}
   if(draft.trim()&&!confirm('当前草稿还没有发出。把这份草稿和选定的原稿放在一起吗？'))return
   const detail=$('panel')
-  if(detail.hidden||detail.dataset.page!=='detail')return
+  const from=detail.dataset.page
+  if(detail.hidden||!['detail','desk'].includes(from))return
   const tab=$('sheet').firstElementChild
   inFlight=true
   try{
    const result=await c.request('island-bring',{id,n})
-   if(active||detail.hidden||detail.dataset.page!=='detail'||$('sheet').firstElementChild!==tab){
+   if(active||detail.hidden||detail.dataset.page!==from||$('sheet').firstElementChild!==tab){
     c.request('island-forget',{ids:[result.id]}).catch(()=>{})
     return
    }
@@ -291,6 +294,7 @@ export function createConversation(c){
   live.textContent=result?.basis||(chosen?'在听':'')
   $('talkHistory').hidden=!history.length
   $('newTopic').hidden=!history.length&&!draft
+  $('talkProvider').hidden=false
   $('talkProvider').disabled=false
   $('endTalk').textContent=''
   $('endTalk').append(icon('back'),'回到岛上')
@@ -315,6 +319,7 @@ export function createConversation(c){
    else if(result.canKeep){
     const keep=action('收进手帐',()=>keepIt(result),'bag');keep.id='keepTalk';keep.classList.add('keep')
     choices.append(keep)
+    if(c.state().projects.some(p=>p.status==='open'))choices.append(action('留在项目里',()=>leave(()=>c.first('deskPick',{frame:result})),'book'))
    }
    if(result.selected)choices.append(action('试着改一句',()=>fill('尽量保留原意和事实，把这段话改得像当面和人聊天。')))
    if((result.canKeep||result.selected)&&!['讨论','挑错'].includes(result.action))choices.append(action('请 Kimi 挑错',()=>sendMessage('请 Kimi 从刚才那一稿找一个反例，建议怎么核实。')))
@@ -322,14 +327,19 @@ export function createConversation(c){
    if(result.action==='翻书'&&result.sources.length)choices.append(action('写成课堂开场',()=>sendMessage('沿用刚才找到的资料，帮我写一句能直接念的课堂开场白。')))
   }else{
    const [welcome,example]=prompts[indexOf(actor)]
-   const pending=c.state().jobs.filter(j=>j.status==='ready'&&!j.pair&&!j.demo&&!j.trial&&j.type!=='chat'&&(!chosen||j.owner===chosen))
-   const firstLine=pending.length&&!locked?(chosen?'我这边有 ':'有 ')+pending.length+' 份稿子等你看。要从哪件事开始？':welcome
+   const index=activity(c.state()),focus=chosen&&index.members.get(chosen)?.items[0]
+   const pending=c.state().jobs.filter(j=>isAssignment(j)&&j.status==='ready'&&(!chosen||j.owner===chosen))
+   const activeWork=focus&&['running','blocked','queued','changes'].includes(focus.status)
+   const firstLine=activeWork?activitySummary(index,{kind:'member',id:chosen}).text:
+    pending.length&&!locked?(chosen?'我这边有 ':'有 ')+pending.length+' 份稿子等你看。要从哪件事开始？':welcome
    answer.replaceChildren(el('div',firstLine,'talk-welcome'))
    answer.scrollTop=0
-   choices.append(action(chosen?'试着问一句':'帮我备课',()=>fill(example)))
+   if(chosen)choices.append(action('你在忙什么？',()=>sendMessage('你在忙什么？'),'circle'))
+   if(!activeWork)choices.append(action(chosen?'试着问一句':'帮我备课',()=>fill(example)))
    if(!chosen)choices.append(action('一起造岛',()=>fill(buildExample),'boat'))
-   if(!chosen)choices.append(action('谁在等我？',()=>sendMessage('手帐里有什么事情等我拍板？')))
+   if(!chosen)choices.append(action('谁在等我？',()=>sendMessage('谁在等我？')))
    else if(pending.length)choices.append(action('看手边的稿子',()=>leave(()=>c.first('detail',{id:pending[0].id}))))
+   if(!chosen)choices.append(action('大家在忙什么？',()=>sendMessage('大家在忙什么？')))
    choices.append(action('找伙伴',()=>openPage('people'),'people'))
   }
   if(warning){
@@ -495,10 +505,52 @@ export function createConversation(c){
    waiting.replaceChildren(el('b',e.sources[0].title),note(e.sources[0].excerpt))
   }else if(!waiting.childElementCount)waiting.textContent=e.label+'…'
  }
+ // An on-island status question is a read. It is never inserted in a
+ // conversation frame or carried into the next model call as prior context.
+ async function askHere(query,message){
+  stopDictation()
+  const pane=answer
+  if(draft.trim()===message)draft=''
+  modal='local'
+  if(query.kind==='chart'||query.kind==='bookmarks'){
+   leave(()=>c.first(query.kind==='chart'?'seaChart':'bookmarks'));return
+  }
+  const subject=query.id&&indexOf(query.id)>=0?query.id:speaker
+  setSpeaker(subject,'listen')
+  $('talkProvider').hidden=true
+  $('newTopic').hidden=false
+  screen.classList.add('talk-depth')
+  live.textContent='本机手帐'
+  const back=small('接着聊',()=>compose(true),'back')
+  back.id='resumeTalk'
+  choices.replaceChildren(back);inputBar.replaceChildren()
+  answer.replaceChildren(question(message),note('正在核对手帐…'))
+  back.focus({preventScroll:true})
+  try{await c.sync()}catch{
+   if(active&&answer===pane&&modal==='local')answer.replaceChildren(question(message),note('还没连上本机服务，暂时看不到最新进展。'))
+   return
+  }
+  if(!active||answer!==pane||modal!=='local')return
+  const index=activity(c.state()),report=activitySummary(index,query)
+  setSpeaker(subject,'reply')
+  const rows=report.rows.slice(0,3).map(item=>{
+   const n=btn('',()=>leave(()=>c.first('detail',{id:item.id,n:item.n})),'talk-work')
+   n.append(el('strong',(item.memberName||item.by)+' · '+item.tag),el('span',short(item.title,56)),note('第 '+item.n+' 稿 · '+item.provider),icon('next'))
+   return n
+  })
+  answer.replaceChildren(question(message),el('div',report.text,'talk-reply'),...rows)
+  answer.scrollTop=0
+  const all=query.kind==='member'?'工作与签收':'看看大家'
+  choices.prepend(action(all,()=>leave(()=>query.kind==='member'?c.first('onDuty',{id:query.id}):c.first('activity',{kind:query.kind})),'people'))
+  if(!report.rows.length&&query.kind!=='member')choices.prepend(action('翻开项目书签',()=>leave(()=>c.first('bookmarks')),'book'))
+  cover()
+ }
  async function sendMessage(raw){
   if(!active||abort||modal||inFlight||!raw?.trim()||allow()||voice?.hasAttribute('aria-busy'))return
   if(draft.trim()&&draft.trim()!==raw.trim()&&!confirm('暂时放下输入框中的草稿，先问这一句？'))return
   const message=raw.trim()
+  const query=islandQuestion(message,activity(c.state()),chosen||speaker)
+  if(query)return askHere(query,message)
   const previous=theme==='fresh'?null:last()
   if(previous&&old()){warning='上一段对话已过半小时。点「新话题」开始，或去手帐看保留的稿件。';compose();return}
   stopDictation()

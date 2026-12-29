@@ -6,6 +6,8 @@ import {visitor} from '../visit/host.js'
 import {buildViews} from './buildboard.js'
 import {trails} from '../trails/view.js'
 import {projectViews} from '../projects/view.js'
+import {deskViews,station} from '../projects/worktable.js'
+import {activityViews,activity} from './activity.js'
 import {relayViews} from './relay.js'
 import {councilViews} from './council.js'
 import {agendaOf} from '../world/routines.js'
@@ -20,7 +22,7 @@ import {peopleViews} from './people.js'
 import {workViews} from './work.js'
 import {knowledgeViews} from './knowledge.js'
 import {extras} from './extras.js'
-const routes={visitor,...archipelagoViews,...comparisonViews,...buildViews,...projectViews,trails,...relayViews,...councilViews,progress,retest,evaluations,exchange,...peopleViews,...workViews,...knowledgeViews,...extras}
+const routes={visitor,...archipelagoViews,...comparisonViews,...buildViews,...projectViews,...deskViews,...activityViews,trails,...relayViews,...councilViews,progress,retest,evaluations,exchange,...peopleViews,...workViews,...knowledgeViews,...extras}
 const keyIn=location.hash.slice(1)
 if(keyIn)history.replaceState(null,'','/')
 let session=keyIn||''
@@ -93,7 +95,7 @@ function data(next){
  const before=world?.party?.join()
  world?.config(state)
  ctx.coast?.sync()
- if(before!==world?.party?.join())interaction()
+ if(before!==world?.party?.join()||near>=0)interaction()
  const news=messages(state).length
  if(news)$('news').dataset.count=news>99?'99+':news
  else delete $('news').dataset.count
@@ -164,7 +166,12 @@ function interaction(){
   open('meet',{team:same?[...saved]:party})
  },'','people'))
  else if(party.length===1)n.append(btn('查看伙伴',()=>first('resident',{id:party[0]}),'','people'))
- else if(near>=0)n.append(btn('和 '+roster[near].name+' 聊聊',()=>visit(near),'','chat'))
+ else if(near>=0){
+  const id=roster[near].id
+  n.append(btn('和 '+roster[near].name+' 聊聊',()=>visit(near),'','chat'))
+  const item=activity(state).members.get(id)?.items[0]
+  if(item&&['running','ready','blocked','changes','queued'].includes(item.status))n.append(btn('看工作',()=>first('onDuty',{id}),'','paper'))
+ }
  else if(world?.companion>=0)n.append(btn('去栈桥看海',()=>world.sail(),'','boat'))
  n.hidden=!n.childElementCount
 }
@@ -243,6 +250,7 @@ function event(type,value){
 }
 const ctx={
  state:()=>state,world:()=>world,room:()=>room,flat:()=>flat,
+ station:id=>station(ctx,id),
  open,first,repaint,pop,dismiss,request,post,setting,visit,roomOpen,building,
  talkRequest,dialogue:()=>dialog,talk:id=>dialog.open(id),bring:(id,n)=>dialog.bring(id,n),canTalk:()=>dialog?.enabled,sync:async()=>data(await request('state')),
  messages:()=>messages(state),interaction,titles,council,agendaId:()=>world?.agendaId
@@ -269,7 +277,7 @@ async function refresh(){
   data(fresh)
   const incoming=state.jobs.find(j=>['ready','blocked'].includes(j.status)&&!prior.jobs.some(a=>a.id===j.id&&a.status===j.status&&a.updated===j.updated))
   if(incoming&&!state.settings.quiet&&!dialog?.visible)say(incoming.status==='blocked'?'有一件事需要你处理':incoming.type==='chat'?'收到新的回答':'有一份新稿等你验收')
-  if(current&&['tasks','detail','news','chat','resident','timeline','exhibits','councilRecords','seat','network','project','projects','more','settings','channels','progress','evaluations','pairDetail','comparisons','atlas','chartPage','seaside'].includes(current.key)&&!current.params.editing){
+  if(current&&['tasks','detail','news','chat','resident','timeline','exhibits','councilRecords','seat','network','project','projects','more','settings','channels','progress','evaluations','pairDetail','comparisons','atlas','chartPage','seaside','seaChart','activity','onDuty','bookmarks','desk'].includes(current.key)&&!current.params.editing){
    if(document.activeElement?.closest('textarea,input,select')||$('sheet').querySelector('[aria-busy=true]')){
     waitingForEdit=current;$('updates').hidden=false
    }else repaint()
@@ -289,6 +297,7 @@ async function init(){
  data(await request('state'))
  try{if(keyIn)localStorage.setItem('yiverse-access',session)}catch{}
  bind('identity',()=>first('map'))
+ bind('seaMap',()=>{if(!ctx.coast.previewing)first('seaChart')})
  bind('people',()=>first('people'))
  bind('tasks',()=>first('tasks'))
  bind('compose',()=>first('compose'))

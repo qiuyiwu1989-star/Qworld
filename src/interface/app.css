@@ -162,3 +162,37 @@ details{border-block-end:1px solid var(--line);padding:10px 0}summary{font-size:
 @media(max-height:590px) and (max-width:440px) and (min-height:465px){#tips{display:flex}}
 
 @media(max-height:590px) and (max-width:440px){#leave{left:auto;right:10px}}
+
+#identity strong{white-space:nowrap}
+#identity i{font-style:normal;font-size:.74em;letter-spacing:.005em;color:#6e4a29;font-weight:650}
+@media(max-width:510px){
+ #identity strong{font-size:15px;letter-spacing:0}
+ #identity{padding-right:10px;gap:5px}
+ #hud #climate{padding:0;width:39px}
+ #hud #time{display:none}
+}
+@media(max-width:378px){
+ #identity img{display:none}
+ #identity{padding-inline:11px}
+ #hud{gap:4px}
+}
+
+/* A page left on the table always points at a particular edition. */
+.pageMark{display:flex;align-items:center;flex-wrap:wrap;text-align:left;gap:8px 12px;min-width:0}
+.pageMark>svg{color:var(--orange)}
+.pageMark p{width:100%;color:var(--brown);margin:0;white-space:pre-wrap;line-height:1.7}
+.deskEntry{display:flex;width:100%;flex-wrap:wrap;gap:8px;align-items:center;border-radius:0;justify-content:flex-start;padding:14px 3px;margin:4px 0 12px;border-block-end:1px solid var(--line);text-align:left;color:var(--ink)}
+.deskEntry>.pageMark{flex:1;min-width:min(100%,160px)}
+.deskEntry>span{color:var(--pine);font-size:13px}
+.deskEntry>svg{width:15px}
+.savedPage{position:relative;margin:12px 0 19px;background:#fffcf4;padding:20px 18px 16px;border-radius:4px 12px 12px 6px;border:1px solid #e5d7bb;box-shadow:0 4px 10px #7958250d;overflow-wrap:anywhere}
+.savedPage:before{content:"";position:absolute;right:18px;top:-1px;width:14px;height:22px;background:#a94428;clip-path:polygon(0 0,100% 0,100% 100%,50% 74%,0 100%)}
+#sheet .savedPage h2{font-size:21px;margin:12px 0 7px;line-height:1.42;letter-spacing:0;color:#154937}
+.savedPage blockquote{font-family:"Songti SC",STSong,serif;font-size:18px;line-height:1.63;white-space:pre-wrap;margin:12px 0;padding:10px 0;color:#6c411b;border-block:1px solid #e6dabc}
+.savedPage .row:first-child{margin:0;padding-inline-end:17px}
+.savedPage .row:last-child{margin-bottom:0}
+.crewSearch input{margin-block:4px 10px}
+#interaction:has(button+button){flex-wrap:wrap;width:max-content;max-width:calc(100% - 18px);justify-content:center}
+#interaction button:nth-child(2){color:var(--pine);background:var(--paper)}
+@media(max-width:390px){#interaction button{font-size:13px;padding:8px 12px}}
+@media(hover:hover){.deskEntry:hover,.talk-work:hover{background:#f6efd9}}

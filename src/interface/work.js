@@ -1,4 +1,5 @@
 import {dictate} from './dictate.js'
+import {markButton} from '../projects/worktable.js'
 import {pairDetail} from './comparison.js'
 import {retestNotes} from './practice.js'
 import {el,btn,primary,line,row,p,title,note,copy,time,tag,short,tab,link,select,field,input,wrap,disclose,empty,say,external,download} from './dom.js'
@@ -299,7 +300,7 @@ function detail(c,a){
  j.team.length>1&&(fromIsland?disclose('这次接力是怎么做的？',note('按实际交接顺序列出查资料、执笔和复核。发言岗位共用本机千问，后说话的伙伴可以看到前一位的建议。')):disclose('这几份意见有多独立？',p(commonInputs(j,v)),j.provider!=='local'&&note('每人先看同一份材料，互相看不到还没交回的意见。'),...j.team.map(id=>note(label(s,id)+' · '+(j.provider==='local'?peer(s,id)?.role:focusOf(id,s.guests)))))),
  !v.output&&v.steps.length>0&&wrap('callout',el('b','部分交付 · '+v.steps.length+' / '+j.team.length),p('尚未交回　'+names(j.team.filter(id=>!v.steps.some(t=>t.actor===id)),s.guests)),v.error&&v.actor&&note('中断岗位　'+label(s,v.actor)),note('展开已交回的步骤查看原文。未完成的整稿无法采纳。')),
  v.output&&row(title('交付内容'),link('朗读',()=>c.open('speak',{text:v.output}))),v.output&&copy(v.output),
- v.output&&!v.flags?.length&&!j.trial&&!j.demo&&c.canTalk?.()&&row(btn('带回岛上聊',()=>c.bring(j.id,v.n),'secondary','chat'),note('带上这一稿，亲自说想改哪里。')),
+ v.output&&!v.flags?.length&&!j.trial&&!j.demo&&row(c.canTalk?.()&&btn('带回岛上聊',()=>c.bring(j.id,v.n),'secondary','chat'),markButton(c,j,v)),
  v.check&&wrap(v.flags?.length?'callout':'tinted',el('b','本机核对'),p(v.check)),
  v.sources.length>0&&title('原始出处'),...v.sources.map((x,i)=>citationBox(c,x,i)),
  v.steps.length>0&&title('实际交接'),

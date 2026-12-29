@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#fbf2dc">
-<title>懿世界 · 风铃岛</title>
+<title>Qworld · 懿世界</title>
 <link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/app.css">
 </head>
 <body>
@@ -13,9 +13,10 @@
 <canvas id="scene" aria-label="点地面走动，拖动旋转，用方向键或 WASD 移动，靠近后按 E 拜访"></canvas>
 <div id="labels"></div>
 <header>
-<button id="identity" aria-label="查看岛屿和房间"><img src="/favicon.svg" width="48" height="48" alt=""><span><strong>懿世界</strong><small id="location">风铃岛</small></span></button>
+<button id="identity" aria-label="查看岛屿和房间"><img src="/favicon.svg" width="48" height="48" alt=""><span><strong>懿世界 <i>Qworld</i></strong><small id="location">风铃岛</small></span></button>
 <div id="hud">
 <button id="climate" title="时间与天气"><span data-icon="sun"></span><span id="time">时间</span></button>
+<button id="seaMap" data-icon="compass" aria-label="群岛航海图"></button>
 <button id="news" data-icon="mail" aria-label="收件箱"></button>
 <button id="settings" data-icon="settings" aria-label="设置"></button>
 </div>
@@ -51,6 +52,6 @@
 </div>
 <div id="fault" role="alert" hidden></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
-<div id="start"><img src="/favicon.svg" width="80" height="80" alt=""><strong>正在靠岸</strong><small>载入风铃岛与本机手帐</small></div>
+<div id="start"><img src="/favicon.svg" width="80" height="80" alt=""><strong>Qworld · 懿世界</strong><small>正在靠岸，打开你的本机手帐</small></div>
 <script type="module" src="/app.js"></script>
 </body></html>
