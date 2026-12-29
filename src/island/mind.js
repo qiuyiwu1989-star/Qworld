@@ -127,6 +127,17 @@ export function makeIsland({engine,library,infer,available}){
   frames.set(id,{...frame,timer})
   prune()
  }
+ function verifySources(sources){
+  must(sources.every(s=>library.verify(s)),'书架里的出处已经变化。原稿仍能在手帐里读，请重新核对来源，或另开话题。',409)
+ }
+ function edition(state,{id,n}){
+  const job=state.jobs.find(j=>j.id===id)
+  must(job&&!job.trial&&!job.demo&&!job.pair&&job.type!=='chat','请从正式委托选择原稿。',409)
+  const v=job.versions.find(v=>v.n===n)
+  must(v?.output?.trim()&&!v.flags?.length,'这份稿件还不能交接，请先核对内容与依据。',409)
+  verifySources(v.sources)
+  return {job,v}
+ }
  // An explicit selection, never a scan of the journal. Read only the chosen
  // edition's title and visible excerpt. Other job fields stay out of the prompt.
  function bring(body){
@@ -134,10 +145,7 @@ export function makeIsland({engine,library,infer,available}){
   const state=engine.getState()
   const {paused,limit,islandLimit}=state.settings
   must(available()&&!paused&&limit&&islandLimit,'本机对话暂不可用，请检查通道和设置。',409)
-  const job=state.jobs.find(j=>j.id===body.id)
-  must(job&&!job.trial&&!job.demo&&!job.pair&&job.type!=='chat','请从正式委托选择原稿。',409)
-  const v=job.versions.find(v=>v.n===body.n)
-  must(v?.output?.trim()&&!v.flags?.length,'这份稿件还不能交接，请先核对内容与依据。',409)
+  const {job,v}=edition(state,body)
   const actors=[...new Set(v.steps.filter(step=>step.output?.trim()&&!step.tool.startsWith('本机书架 ·')).map(step=>step.actor))]
   must(actors.length,'原稿缺少作者。',409)
   const speaker=idOf(job.owner)||names.guide
@@ -231,6 +239,15 @@ export function makeIsland({engine,library,infer,available}){
   }
   must(!busy,'另一位伙伴还在回答，请稍候。',409)
   must(available(),'这台电脑的离线千问未就绪。没有把问题交给外部模型。',503)
+  // A bookmark stays readable even if a citation disappears. Re-check it
+  // before counting a turn and between routing and writing, server-side.
+  function checkPrior(){
+   if(!prior)return
+   if(!prior.selected)return verifySources(prior.sources)
+   const {v}=edition(engine.getState(),prior.kept)
+   must(v.brief.title===prior.message&&brief(v.output,1100)===prior.output,'手帐原稿已经变化，请重新选稿。',409)
+  }
+  checkPrior()
   const control=new AbortController(), combined=signal?AbortSignal.any([control.signal,signal]):control.signal
   const token=engine.beginIsland()
   busy=control
@@ -244,6 +261,7 @@ export function makeIsland({engine,library,infer,available}){
   function stage(e){valid();trace.push(e);emit(e)}
   async function call(prompt,options){
    valid()
+   if(usage.length)checkPrior()
    must(usage.length<3,'这轮已到本机推理上限，请换个更具体的问题。')
    const r=await infer(prompt,combined,options)
    const meter={input:r?.usage?.input,output:r?.usage?.output}

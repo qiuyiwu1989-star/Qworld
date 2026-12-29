@@ -461,7 +461,7 @@ test('备份与写入都拒绝伪造的引用、失效项目、重复书签、�
 })
 
 
-test('重启后凭书签取回原稿、原始出处、步骤和问题，现有来源核验仍独立生效',t=>{
+test('重启后能读原稿、出处、步骤和问题，失效的来源挡在带稿与推理之前',async t=>{
  const dir=mkdtempSync(join(tmpdir(),'yi-continuity-source-'))
  t.after(()=>rmSync(dir,{recursive:true,force:true}))
  const db=join(dir,'fixture.sqlite')
@@ -477,6 +477,24 @@ test('重启后凭书签取回原稿、原始出处、步骤和问题，现有�
  x.rejected(()=>x.engine.keepIsland(key,{...edited,sources:[{...citation,excerpt:'这句不在书中'}]},request),{status:400})
  const {id}=x.engine.keepIsland(key,{...edited,sources:[citation]},request)
  assert.equal(x.state().islandCalls,1)
+ const select={id,n:1},message='这一稿再短一点。'
+ const open=(owner,library)=>makeIsland({engine:owner.engine,library,available:()=>true,infer:async()=>{
+  owner.prompts.push('不应调用模型')
+  assert.fail('失效的引用不应进入提示')
+ }})
+ // Review can happen in one window and a question in another turn.
+ // No excerpt or private bookmark goes to the client as part of the selection.
+ let visible=true
+ const first=open(x,{...x.library,verify:item=>visible&&x.library.verify(item)})
+ t.after(()=>first.clear())
+ const page=first.bring(select)
+ assert.equal(page.output,output)
+ assert.deepEqual(page.sources,[])
+ visible=false
+ const prior=x.snapshot()
+ await assert.rejects(first.speak({message,previous:page.id}),{status:409,message:/出处|来源|书架/})
+ assert.deepEqual(x.store.state,prior.state)
+ assert.deepEqual(x.prompts,[])
  x.close()
  const y=lab(t,db)
  const {project,version,bookmark,job}=resumeProject(y.state(),p)
@@ -488,9 +506,33 @@ test('重启后凭书签取回原稿、原始出处、步骤和问题，现有�
  assert.equal(bookmark.question,question)
  assert.ok(!JSON.stringify(y.state().continuity).includes(citation.excerpt))
  assert.equal(y.library.verify(citation),false)
+ const after=open(y,y.library)
+ t.after(()=>after.clear())
+ y.rejected(()=>after.bring(select),{status:409,message:/出处|来源|书架/})
  y.rejected(()=>y.post('decision',{id,n:1,status:'ready',action:'accepted'}),{status:400})
  assert.equal(y.state().jobs[0].status,'ready')
  assert.deepEqual(y.prompts,[])
+})
+
+test('查明意图后失去出处，停在起草前，只计已经发生的路由调用',async t=>{
+ const x=lab(t,':memory:',[{id:'tide',title:'水面',kind:'书章',source:'合成书架',summary:'量水线。',text:'先找水线，再做记号。',url:'https://example.invalid/tide'}])
+ const sources=[x.library.cite('tide','水线')],output='先找水线，再做记号。[1]'
+ const projectId=x.create(),id=x.keep({projectId,question},{...draft,output,sources})
+ let visible=true
+ const library={...x.library,verify:item=>visible&&x.library.verify(item)}
+ const mind=makeIsland({engine:x.engine,library,available:()=>true,async infer(prompt){
+  x.prompts.push(prompt)
+  visible=false
+  return {text:'C|Claude|改稿',usage:{input:12,output:9,usd:0}}
+ }})
+ t.after(()=>mind.clear())
+ const page=mind.bring({id,n:1}),old=x.state().islandCalls
+ await assert.rejects(mind.speak({message:'这一稿缩短一些。',previous:page.id}),{status:409,message:/出处/})
+ assert.equal(x.prompts.length,1)
+ assert.ok(!x.prompts[0].includes(output)&&!x.prompts[0].includes(question))
+ assert.equal(x.state().islandCalls,old+1)
+ assert.equal(x.state().jobs.length,1)
+ assert.equal(resumeProject(x.state(),projectId).version.output,output)
 })
 
 test('两实例争用同一本临时手帐，落盘冲突连同收录、书签和凭据用量关联一并回滚',t=>{
