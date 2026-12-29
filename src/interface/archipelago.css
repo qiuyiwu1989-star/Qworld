@@ -152,3 +152,62 @@ body:has(#view[data-coast=live]) #toast{top:auto;bottom:max(157px,calc(env(safe-
  #view[data-coast] #identity img{width:33px;height:33px}
  #view[data-coast] #location{max-width:21vw}
 }
+
+/* One continuous chart on the open page of the island journal. */
+#panel[data-page=seaChart] #sheet{padding:12px 14px max(18px,env(safe-area-inset-bottom))}
+.seaBearing,.seaFooter{display:flex;align-items:center;gap:9px;margin:0 4px 12px;line-height:1.45}
+.seaLocate{display:flex;text-align:left;padding:2px 0;gap:10px;flex:1;min-width:0}
+.seaLocate>svg{width:30px;height:30px;color:var(--pine)}
+.seaBearing small{font-size:12px;font-weight:520}
+.seaBearing b{font-size:15px}
+.seaReturn,.seaAtlas{color:var(--pine);border-radius:30px;padding:6px 12px;font-size:13px;white-space:nowrap}
+.seaReturn{background:var(--pine);color:var(--paper)}
+.seaReturn svg,.seaAtlas svg{width:18px;height:18px}
+.seaChart{position:relative;padding:7px;border-radius:24px;background-color:#8cd9db;background-image:
+ linear-gradient(90deg,#fff2 1px,transparent 1px),linear-gradient(#fff2 1px,transparent 1px),
+ radial-gradient(ellipse at 26% 16%,#d5f4e0,transparent 42%),radial-gradient(ellipse at 84% 84%,#bbf3d9,transparent 46%),
+ linear-gradient(154deg,#93d9e3,#76cbdc);background-size:34px 34px,34px 34px,100% 100%,100% 100%,100% 100%;
+ box-shadow:inset 0 2px 5px #276d7c22}
+.seaPorts{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px 4px;padding-block:3px 8px}
+.seaRoutes{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.seaPort{position:relative;min-width:0;text-align:center}
+.seaNeighbours .seaPort:nth-of-type(2n){margin-top:15px}
+.seaStop{display:flex;flex-direction:column;gap:0;width:100%;padding:0 3px 2px;border-radius:25px;color:#104d4d}
+.seaStop:focus-visible,.seaQuay:focus-visible{outline:3px solid #814313;outline-offset:0;background:#fffae790}
+.seaIsland{display:block;position:relative;width:min(88%,165px);pointer-events:none}
+.seaIsland>svg{display:block;width:100%;height:auto;filter:drop-shadow(0 3px 1px #20586817)}
+.seaStop b{padding:4px 10px;max-width:100%;border-radius:16px;background:var(--paper);font-size:15px;font-weight:710;line-height:1.35;box-shadow:0 2px 4px #16636624}
+.seaStop[aria-current] b,.seaQuay[aria-current]{background:var(--pine);color:var(--paper)}
+.seaMarker{position:absolute;bottom:1%;right:4%;display:grid;place-items:center;background:#ffd16e;color:#653915;border:2px solid var(--paper);border-radius:50%;width:28px;height:28px;box-shadow:0 2px 4px #10595e36}
+.seaMarker svg{width:19px;height:19px}
+.seaStop small{font-size:12px;line-height:1.4;margin:5px 0 0;color:#135059;font-weight:560}
+.seaBanner{display:flex;align-items:center;font-size:13px;color:#1b585e;font-weight:690;letter-spacing:.06em;gap:10px;margin:13px 8px 12px}
+.seaBanner:before,.seaBanner:after{content:'';flex:1;border-top:2px dotted #257a848c}
+.seaCustom{gap:17px 4px}
+.seaCustom .seaStop b{font-size:14px}
+.seaCustom .tideChart>rect:first-child{display:none}
+.seaQuays{display:flex;width:min(100%,185px);gap:1px;justify-content:center;padding:2px;background:#fffdf0ac;border-radius:22px;margin:5px auto 0}
+.seaQuay{color:#0e554e;font-size:13px;flex:1;min-width:0;white-space:nowrap;border-radius:20px;min-height:38px;padding:3px 1px}
+.seaFooter{margin:7px 3px 0;justify-content:space-between}
+.seaAtlas{padding-inline:7px;gap:5px}
+@media(hover:hover){
+ .seaStop:hover b,.seaQuay:hover{background:#ffdf89;color:#60351c}
+ .seaReturn:hover{background:#0b4639}
+ .seaLocate:hover b{text-decoration:underline;text-underline-offset:3px}
+ .seaAtlas:hover{background:var(--tint)}
+}
+@media(min-width:481px) and (max-width:760px){
+ .seaChart{max-width:480px;margin-inline:auto}
+ .seaBearing,.seaFooter{max-width:480px;margin-inline:auto}
+}
+@media(max-width:370px){
+ .seaBearing{margin-inline:1px;gap:6px}
+ .seaLocate{gap:6px}
+ .seaLocate>svg{width:24px;height:24px}
+ .seaReturn{padding-inline:9px;gap:5px}
+ .seaChart{padding:6px}
+ .seaStop b{font-size:14px}
+ .seaStop small{font-size:11.5px}
+ .seaFooter{gap:3px}
+ .seaFooter small{font-size:12px}
+}

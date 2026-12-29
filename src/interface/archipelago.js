@@ -5,6 +5,7 @@ import {landscape,buildings,hues,position,purpose,ornaments,buildExample} from '
 import {regionNames,regionOf,slotFor,occupiedRegions,projectRegion} from '../../Qworld/regions.js'
 import {regionChanges,shelfPlan} from '../../Qworld/blueprint.js'
 import {drawMap} from '../../Qworld/map.js'
+import {seaChart,landing} from './sea-chart.js'
 
 function face(id){
  const img=el('img','','portrait')
@@ -17,10 +18,7 @@ const attached=(island,plot)=>landscape[island.biome]+' · '+position[plot.slot]
 const findIsland=(c,id)=>c.state().atlas.islands.find(i=>i.id===id)
 const unavailable=c=>line('本机千问还没就绪','查看本机通道',()=>c.open('channels'),'next','settings')
 const namedButton=(item,id)=>{item.id=id;return item}
-const landing=(island,requested)=>{
- const choices=occupiedRegions(island)
- return choices.includes(requested)?requested:island.plots.some(p=>regionOf(p.slot)==='main')?'main':choices[1]||'main'
-}
+const seaLink=(c,from)=>btn('群岛航海图',()=>c.open('seaChart',from),'secondary','compass')
 function begin(c,text){
  if(c.canTalk())return c.dialogue().cue(text)
  c.open('channels')
@@ -51,10 +49,10 @@ function routes(island,current,go,withMap=false){
  }
  return lane
 }
-function atlas(c){
+function atlas(c,from){
  const {islands,version,undo}=c.state().atlas
  const example=islands.length?'另外造一座星夜小岛，中间有天文台，右边有能开圆桌的咖啡馆。':buildExample
- const start=wrap('tideStart',el('span','Qworld · 世界生成引擎','worldStamp'),el('strong','想去哪儿，就把它说出来。'),
+ const start=wrap('tideStart',el('span','Qworld · 懿世界','worldStamp'),el('strong','想去哪儿，就把它说出来。'),
   note('“'+example+'”'),c.canTalk()?namedButton(primary('和伙伴造岛',()=>begin(c,example),'chat'),'startIsland'):unavailable(c))
  const entries=islands.map(island=>{
   const item=btn('',()=>c.coast.sail(island.id),'sailCard')
@@ -67,6 +65,7 @@ function atlas(c){
  })
  const reverse=undo&&namedButton(btn('撤销「'+undo.label+'」',()=>c.coast.undo(version),'secondary','back'),'undoBuild')
  c.render('我的群岛',
+  row(seaLink(c,from)),
   !entries.length&&start,
   entries.length?row(tag('南岸码头 · '+entries.length+' 条航线'),reverse):reverse,
   ...entries,
@@ -86,7 +85,8 @@ function chartPage(c,{id,frame,region}){
  const jump=next=>c.open('chartPage',{id:island.id,frame,region:next},true)
  const detail=staging&&frame.offer.remove?'这座岛和所有场所将一起收起，已保存的工作仍然保留。':staging?frame.output:
   here.length?'点一处场所看看。':'这里还有三个空位。可以说“在主岸加一间书屋”。'
- const buttons=staging?c.coast.controls(frame,'flat',at):row(btn('改建这里',()=>edit(c,island,'',at),'secondary','chat'),btn('我的群岛',()=>c.first('atlas'),'secondary','boat'))
+ const from={id:island.id,region:at}
+ const buttons=staging?c.coast.controls(frame,'flat',at):row(btn('改建这里',()=>edit(c,island,'',at),'secondary','chat'),btn('我的群岛',()=>c.first('atlas',from),'secondary','boat'),seaLink(c,from))
  const sail=(!c.flat()&&c.world())?primary('前往'+regionNames[at],()=>frame?c.coast.preview(frame,at):c.coast.sail(island.id,at),'boat'):null
  c.render(staging?'预览 · '+island.name:island.name,
   wrap('tidePicture',drawMap(island,at)),routes(island,at,jump),
@@ -147,6 +147,7 @@ function seaside(c,{id,slot,frame}){
  const cohost=role(duo).name
  const holder=plot.kind==='library'&&wrap('qShelfPanel')
  c.render(plot.name,heading,
+  plot.venueId&&c.station?.(plot.venueId),
   el('div',reading?'带一本书来，我们一起读。':person.question,'big'),
   c.canTalk()&&plot.action==='meet'&&primary(reading?'聊一场读书会':'和两位伙伴聊聊',()=>c.dialogue().cue(person.name+' 和 '+cohost+' 一起讨论，'+(reading?'这场读书会我们要聊的是':'我想讨论的是'),person.id),'chat'),
   row(primary(purpose[plot.action],enter,plot.action==='meet'?'people':'arrow'),
@@ -156,7 +157,7 @@ function seaside(c,{id,slot,frame}){
   holder)
  if(holder)return shelves(c,island,plot,holder)
 }
-export const archipelagoViews={atlas,chartPage,seaside}
+export const archipelagoViews={atlas,chartPage,seaside,seaChart}
 
 export function createArchipelago(c){
  const tray=$('shoreTray'),passage=$('shorePassage'),view=$('view')
