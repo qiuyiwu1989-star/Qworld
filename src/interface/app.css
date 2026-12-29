@@ -176,6 +176,13 @@ details{border-block-end:1px solid var(--line);padding:10px 0}summary{font-size:
  #identity{padding-inline:11px}
  #hud{gap:4px}
 }
+/* Free the top-left path for the outer name tags on a crowded phone in
+   landscape. Keep both names visible and the map control tappable. */
+@media(max-height:430px) and (min-width:441px){
+ #labels:has([data-plaza-guest])~header #identity img{display:none}
+ #labels:has([data-plaza-guest])~header #identity{padding-inline:12px;min-height:44px}
+ #labels:has([data-plaza-guest])~header #identity strong{font-size:14px;letter-spacing:0}
+}
 
 /* A page left on the table always points at a particular edition. */
 .pageMark{display:flex;align-items:center;flex-wrap:wrap;text-align:left;gap:8px 12px;min-width:0}

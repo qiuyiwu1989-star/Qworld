@@ -104,9 +104,14 @@ try{
  console.log('静止检查 · 3 种宽度 × 4 种组队 × 100 帧')
  // Reset the camera and teams for a sequence of actual drag gestures.
  await call('gather',[])
- for(const [width,height] of [[320,568],[568,320],[390,844],[1280,810]]){
+ for(const [width,height] of [[320,568],[568,320],[390,844],[1280,810],[480,320],[667,375]]){
   await page.setViewportSize({width,height})
   let prior=await call('gather',all),worst=0,travel=0
+  assert.equal(await page.evaluate(()=>{
+   const title=document.getElementById('identity').getBoundingClientRect()
+   const map=document.getElementById('seaMap'),box=map.getBoundingClientRect()
+   return title.height>=39&&title.right<box.left&&map.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
+  }),true,'队伍聚齐后仍能打开航海图')
   for(let run=0;run<4;run++){
    const y=await page.evaluate(()=>{
     for(let y=72;y<innerHeight-6;y+=5)if(document.elementFromPoint(15,y)?.id==='scene')return y
