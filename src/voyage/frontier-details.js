@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {group,tau,gold,chalk,cream,walnut,navy} from '../rooms/kit.js'
 import {rigid} from './batches.js'
-import {shape} from './shore.js'
+import {shape} from '../../Qworld/terrain.js'
 import {stream} from './frontier-land.js'
 
 const {sin,cos}=Math

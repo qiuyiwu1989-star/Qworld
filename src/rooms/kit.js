@@ -17,8 +17,8 @@ export function group(parent,x=0,y=0,z=0,yaw=0){
   parent.add(g);g.position.set(x,y,z);g.rotation.y=yaw
   return g
 }
-export function kit(opts) {
-  const scene=new T.Scene(),theme=Object.hasOwn(themes,opts.decor)?themes[opts.decor]:themes.mint,night=!!opts.night
+export function kit(opts,{part=false}={}) {
+  const scene=part?new T.Group():new T.Scene(),theme=Object.hasOwn(themes,opts.decor)?themes[opts.decor]:themes.mint,night=!!opts.night
   let seed=6417
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const frames=[],anchors=[],textures=new Set(),materials=new Map(),geometries=new Map()
@@ -85,13 +85,14 @@ export function kit(opts) {
     if(flat)m.rotation.x=-pi/2
     return m
   }
-  const soft=texture(128,128,g=>{
+  let falloff
+  const soft=()=>falloff??=texture(128,128,g=>{
     const grad=g.createRadialGradient(64,64,0,64,64,64)
     for(const [at,op] of [[0,1],[.35,.85],[.65,.4],[.9,.08],[1,0]])grad.addColorStop(at,'rgba(255,255,255,'+op+')')
     g.fillStyle=grad;g.fillRect(0,0,128,128)
   })
   function shade(p,x,y,z,w,d,opacity=.35,color=0x643021){
-    const m=plane(p,soft,x,y+.004,z,w,d,true,true)
+    const m=plane(p,soft(),x,y+.004,z,w,d,true,true)
     m.material.color.set(color);m.material.opacity=opacity
     return m
   }
@@ -100,7 +101,7 @@ export function kit(opts) {
       const l=new T.PointLight(color,strength*(night?1:.38),distance)
       p.add(l);l.position.set(x,y,z)
     }
-    const m=new T.Sprite(new T.SpriteMaterial({map:soft,color,transparent:true,opacity:night?.39:.18,blending:T.AdditiveBlending,depthWrite:false}))
+    const m=new T.Sprite(new T.SpriteMaterial({map:soft(),color,transparent:true,opacity:night?.39:.18,blending:T.AdditiveBlending,depthWrite:false}))
     p.add(m);m.position.set(x,y,z);m.scale.setScalar(halo)
     return m
   }
@@ -159,6 +160,11 @@ export function kit(opts) {
     for(const item of trash)item.dispose()
     scene.background=null;scene.clear();frames.length=anchors.length=0
   }
+  const tools={scene,theme,night,opts,rand,mat,mesh,oval,box,tube,ring,rod,bend,texture,plane,shade,lamp,
+    animate,frames,mark,anchors,bake,dispose}
+  // A replaceable building shares the host's lighting. Keep its geometry,
+  // materials, labels and callbacks isolated so removal has one owner.
+  if(part)return tools
   scene.background=texture(512,512,(g,w,h)=>{
     const grad=g.createRadialGradient(.43*w,.41*h,0,.43*w,.41*h,.88*w)
     const palette=night?['#324760','#162d44','#0c1d2d']:['#fff4ce','#ebdcbd','#ceb69c']
@@ -179,6 +185,5 @@ export function kit(opts) {
     const bounce=new T.PointLight(0xffcc84,6.6,7.65,1.68)
     bounce.position.set(.3,3.534,1.221);scene.add(bounce)
   }
-  return {scene,theme,night,opts,rand,mat,mesh,box,oval,tube,ring,rod,bend,texture,plane,shade,lamp,
-    animate,frames,mark,anchors,bake,dispose}
+  return tools
 }

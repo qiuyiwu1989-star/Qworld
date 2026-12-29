@@ -52,3 +52,42 @@ nav{z-index:2}
  #week,#rules,#next{font-size:15px;padding:12px}
 }
 @media print{.hero{display:block}.hero img,.start,#next,#rules,#route,.summary a{display:none}#week:not([open]){display:none}article{padding:9px 16px;line-height:1.45}}
+#tracks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 20px;scroll-margin-top:18px}
+#tracks a{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px 16px;border:1px solid #b3c7b9;background:#fffef8;border-radius:14px;text-decoration:none;padding:12px 18px;color:#225749;line-height:1.5}
+#tracks a:hover{border-color:#286c57;background:#e3ecdd}
+#tracks a[aria-current]{background:#175748;color:white;border-color:transparent}
+#tracks a:focus-visible,#tasks>a:focus-visible{outline:3px solid #d58d27;outline-offset:3px}
+#tracks b{font-size:17px}
+#tracks span{font-size:13px;font-variant-numeric:tabular-nums}
+#route.qworld{grid-template-columns:repeat(4,minmax(0,1fr))}
+#route i[data-state=计划中]{background:#b7c4bd}
+#route i[data-state=开发中]{background:#61859d}
+#tasks>a{display:inline-block;margin:8px}
+@media screen and (max-width:770px){
+ nav{position:static}
+ nav select{
+  appearance:none;min-height:42px;padding-right:25px;
+  background-repeat:no-repeat;background-size:5px 5px;
+  background-image:linear-gradient(45deg,transparent 50%,#245f4b 50%),linear-gradient(135deg,#245f4b 50%,transparent 50%);
+  background-position:right 15px top 53%,right 10px top 53%
+ }
+ article,#metrics,#found{scroll-margin-top:16px}
+ #route.qworld{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ #route.qworld button{min-width:0}
+ #route.qworld strong{white-space:normal}
+}
+@media(max-width:750px){
+ #tracks a{padding:10px 12px;align-content:space-between}
+ #tracks b{font-size:15px}
+ #tracks span{font-size:12px}
+ .summary{flex-wrap:wrap}
+ article h3{margin-right:0}
+ article em{margin:0 0 4px 7px}
+ article,#tasks,#needs{overflow-wrap:anywhere}
+}
+@media(max-width:430px){
+ #tracks{grid-template-columns:1fr;gap:6px}
+ #tracks a{padding:10px}
+ #tracks b{font-size:14px}
+}
+@media print{#tracks a:not([aria-current]){display:none}#tracks{grid-template-columns:1fr}#tracks a[aria-current]{color:#173f36;background:transparent;border-color:#cad5cf}}

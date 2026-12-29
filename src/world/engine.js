@@ -102,6 +102,7 @@ export function createWorld({canvas,labels,emit,snapshot}){
  for(const p of landmarks){p.b.style.overflow='hidden';p.line=tether(paths,p.id,'#18594b')}
  let visibleNames=[],pixelRatio=0
  const controls=[...document.querySelectorAll('#identity,#hud,#camera,#dock,#interaction,#tips,#leave')]
+ const coastControls=[...document.querySelectorAll('#identity,#hud,#dock,#leave,#shoreTray,#shorePassage,#toast')]
  const plaza=plazaGuests({world,island,labels,paths,label,tether,shadow,select:selectGuest})
  let people=characters,places=[...characters,...landmarks]
  function selectGuest(id){
@@ -525,6 +526,38 @@ export function createWorld({canvas,labels,emit,snapshot}){
   if(returning&&Math.abs(lens-scale)<.055&&Math.abs(Math.atan2(sin(facing-view),cos(facing-view)))<.071)returning=false
   island.focus?.(hero.visible?h:cam.position)
  }
+ // Each shore has at most three signs. Give a tall central building first
+ // choice of its anchor, then arrange the flanks around the actual HUD.
+ function coastSigns(points){
+  const items=[]
+  for(const [i,b] of marks.entries()){
+   const p=points[i]
+   b.hidden=panel||!p
+   if(b.hidden)continue
+   const nearest=Math.min(...points.filter(q=>q!==p&&Math.abs(p.y-q.y)<48).map(q=>Math.abs(q.x-p.x)))
+   const width=Math.floor(clamp(Math.min(w*.29,Math.max(80,nearest-7)),70,214))+'px'
+   if(b.style.maxWidth!==width)b.style.maxWidth=width
+   items.push({b,ax:p.x,ay:p.y,around:true,dx:0,dy:0})
+  }
+  if(!items.length)return
+  const area=canvas.getBoundingClientRect(),avoid=[]
+  for(const element of coastControls){
+   if(element.hidden)continue
+   const r=element.getBoundingClientRect()
+   if(r.width&&r.height)avoid.push({left:r.left-area.left-5,right:r.right-area.left+5,top:r.top-area.top-5,bottom:r.bottom-area.top+5})
+  }
+  for(const item of items){
+   item.width=item.b.offsetWidth;item.height=item.b.offsetHeight
+  }
+  items.sort((a,b)=>Math.abs(a.ax-w/2)-Math.abs(b.ax-w/2))
+  for(const {b,x,y,ax,width} of placeMarks(items,avoid,w,height)){
+   if(!Number.isFinite(x+y)){b.hidden=true;continue}
+   const placement='translate('+Math.round(x)+'px,'+Math.round(y)+'px) translate(-50%,-100%)'
+   if(b.style.transform!==placement)b.style.transform=placement
+   const tip=Math.round(clamp(ax-x,13-width/2,width/2-13))+'px'
+   if(b.style.getPropertyValue('--shore-tip')!==tip)b.style.setProperty('--shore-tip',tip)
+  }
+ }
  function showMarks(dt){
   const outside=!panel&&!room&&!returning&&!dialogue?.visible
   paths.style.display=outside?'':'none'
@@ -533,6 +566,7 @@ export function createWorld({canvas,labels,emit,snapshot}){
    for(const item of places){item.b.hidden=true;item.last=null}
    if(room){
     const points=indoor===hall?[...hall.spots(),...hall.guestLabels()]:indoor.spots?.()||indoor.places()
+    if(room==='frontier')return coastSigns(points)
     marks.forEach((b,i)=>{
      const p=points[i]
      b.hidden=panel||!p||p.y<16||p.y>height-30
@@ -545,16 +579,10 @@ export function createWorld({canvas,labels,emit,snapshot}){
       tip.style.left=p.width*.5+clamp(p.x,max/2+6,w-max/2-6)-p.x+'px'
       return
      }
-     if(room==='frontier'){
-      // Leave clearance between adjacent anchors and the edge on a narrow phone.
-      const max=clamp(Math.min(w*.302,Math.max(83,Math.min(...points.filter(q=>q!==p&&Math.abs(p.y-q.y)<44).map(q=>Math.abs(q.x-p.x)-6)))),76,214)
-      const value=Math.floor(max)+'px'
-      if(b.style.maxWidth!==value)b.style.maxWidth=value
-     }
      const half=b.offsetWidth/2
      const x=clamp(p.x,half+6,w-half-6)
-     if(room!=='frontier'&&p.y<b.offsetHeight+5){b.hidden=true;return}
-     const y=room==='frontier'?Math.max(b.offsetHeight+7,p.y):p.y
+     if(p.y<b.offsetHeight+5){b.hidden=true;return}
+     const y=p.y
      b.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px) translate(-50%,-100%)'
     })
    }

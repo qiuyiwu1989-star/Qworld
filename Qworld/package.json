@@ -1,0 +1,17 @@
+{
+  "name": "qworld",
+  "version": "0.1.0",
+  "description": "Qworld · 分区世界生成引擎",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./regions": "./regions.js",
+    "./terrain": "./terrain.js",
+    "./schema": "./schema.js"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "example": "node example.js"
+  }
+}

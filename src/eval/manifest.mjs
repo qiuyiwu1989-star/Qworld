@@ -5,5 +5,6 @@ export const baselineFiles=Object.freeze([
  'src/shared/catalog.js','src/runtime/roster.js'
 ])
 export const files=Object.freeze([
- ...baselineFiles,'src/runtime/island-turn.js','src/runtime/atlas.js','src/shared/atlas.js'
+ ...baselineFiles,'src/runtime/island-turn.js','src/runtime/atlas.js','src/shared/atlas.js',
+ 'Qworld/schema.js','Qworld/regions.js'
 ])

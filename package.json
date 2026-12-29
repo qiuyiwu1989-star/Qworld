@@ -13,6 +13,8 @@
     "verify": "node scripts/verify.mjs",
     "verify:ai": "node scripts/check-island.mjs",
     "verify:world": "node scripts/archipelago.mjs",
+    "verify:qworld": "node scripts/qworld-session.mjs",
+    "qworld": "node scripts/build-qworld.mjs",
     "verify:wishes": "node scripts/check-wishes.mjs",
     "verify:voice-world": "node scripts/check-spoken-world.mjs",
     "rehearse": "node scripts/rehearse.mjs",
@@ -25,7 +27,7 @@
     "esbuild": "0.28.2",
     "playwright-core": "1.65.0"
   },
-  "version": "0.4.0",
+  "version": "0.4.1",
   "engines": {
     "node": ">=24"
   }

@@ -1,5 +1,5 @@
 import {WebGLRenderer} from 'three'
-import {createVoyage} from '../voyage/voyage.js'
+import {createVoyage} from '../voyage/sailing.js'
 
 const $=q=>document.querySelector(q)
 const key=location.hash.slice(1)

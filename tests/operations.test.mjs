@@ -100,7 +100,7 @@ test('播放器可按字节分段读取，超出文件范围时返回明确的�
 test('本机会话彼此独立，跨来源请求不能读取或更改岛上资料',async t=>{
   const a=await site(t),b=await site(t)
   assert.notEqual(a.key,b.key)
-  for(const path of ['/api/state','/api/history','/api/backup','/api/shelves']){
+  for(const path of ['/api/state','/api/history','/api/backup','/api/shelves','/api/shelf-size']){
     assert.equal((await a.request(path,{key:null})).status,401)
     assert.equal((await a.request(path,{key:b.key})).status,401)
     const cross=await a.request(path,{origin:'https://example.invalid'})
@@ -108,6 +108,7 @@ test('本机会话彼此独立，跨来源请求不能读取或更改岛上资�
     assert.equal(cross.headers.has('access-control-allow-origin'),false)
   }
   const before=await a.api('state'),body={values:{desk:'演示桌面'}}
+  assert.deepEqual(await a.api('shelf-size'),{count:(await a.api('shelves')).length})
   assert.ok(!JSON.stringify(before).includes(a.key))
   for(const origin of [null,'https://example.invalid']){
     assert.equal((await a.request('/api/settings',{body,origin})).status,403)

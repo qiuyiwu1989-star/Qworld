@@ -35,7 +35,6 @@ export function workshop(k,g,p){
   }
   disc(k,g,cocoa,0,2.246,.995,.141,.591,12)
   vanes(k,g,p,0,2.246,1.269,1.205,4)
-  return [3.789,1.842]
 }
 
 export function lighthouse(k,g,p){
@@ -83,7 +82,6 @@ export function lighthouse(k,g,p){
     stripe.rotation.z=i*pi/2+pi/4
     k.box(stripe,chalk,0,.262,0,.154,.185,.166,.047)
   }
-  return [4.811,1.691]
 }
 
 export function observatory(k,g,p){
@@ -123,5 +121,4 @@ export function observatory(k,g,p){
   k.tube(mount,navy,0,2.101,0,.376,.038,.376,16)
   k.tube(mount,p.glass,0,2.132,0,.289,.03,.289,16)
   k.oval(mount,chalk,.128,2.162,.085,.077,.026,.057,8)
-  return [4.486,1.758]
 }

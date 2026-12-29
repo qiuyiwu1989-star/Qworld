@@ -31,35 +31,90 @@ const items=read('src/plan/tasks.tsv','utf8').trim().split('\n').map((line,i)=>{
  return {id,area,priority,name,action,goal,owner,requires,state,proof,entry,phase:[12,21,30,44,50,56,64].findIndex(n=>i<n+0)}
 })
 assert.equal(items.length,64)
-const visited=new Set()
-function visit(item,chain=[]){
- assert(item&&!chain.includes(item.id),'任务依赖存在环路或缺少条目 '+[...chain,item?.id].join(' → '))
- if(visited.has(item.id))return
- for(const id of item.requires.split('、'))if(id!=='—')visit(items.find(x=>x.id===id),[...chain,item.id])
- visited.add(item.id)
+// Keep the original 01–64 and their existing review notes intact. The parallel
+// Qworld route can use original dependencies but does not change their targets.
+const qworld=JSON.parse(read('src/plan/qworld.json'))
+const words=v=>typeof v==='string'&&v.trim()
+for(const key of ['overview','time','gates'])assert(words(qworld[key]),'缺少 Qworld 说明 '+key)
+for(const name of ['phases','metrics']){
+ assert(Array.isArray(qworld[name])&&qworld[name].length,'缺少 Qworld '+name)
+ for(const row of qworld[name])assert(Array.isArray(row)&&row.length===3&&row.every(words),'Qworld '+name+' 内容不完整')
 }
-items.forEach(x=>visit(x))
-for(let item of items) for(let id of item.requires.split('、'))assert(id==='—'||items.some(x=>x.id===id))
+assert.equal(qworld.items.length,7)
+for(const [i,item] of qworld.items.entries()){
+ assert.equal(item.id,'Q'+String(i+1).padStart(2,'0'),'Qworld 按 Q01 至 Q07 编排')
+ for(const k of ['area','owner','name','action','goal','entry','proof','state','requires'])assert(words(item[k]),item.id+' 缺少 '+k)
+ assert(['P0','P1','P2'].includes(item.priority),item.id+' 优先级无效')
+ assert(Number.isInteger(item.phase)&&qworld.phases[item.phase],item.id+' 阶段无效')
+}
+qworld.phases.forEach((_,i)=>assert(qworld.items.some(item=>item.phase===i),'Qworld 阶段缺少交付任务'))
+const all=new Map([...items,...qworld.items].map(t=>[t.id,t]))
+const visited=new Set()
+function visit(id,chain=[]){
+ assert(all.has(id)&&!chain.includes(id),'任务依赖存在环路或缺少条目 '+[...chain,id].join(' → '))
+ if(visited.has(id))return
+ for(const dep of all.get(id).requires.split('、'))if(dep!=='—'){
+  assert(id.startsWith('Q')||!dep.startsWith('Q'),'原计划不依赖 Qworld')
+  visit(dep,[...chain,id])
+ }
+ visited.add(id)
+}
+for(const id of all.keys())visit(id)
 const overview='90 天拟定周期为 2026 年 12 月 27 日至 2027 年 3 月 26 日。阶段是目标窗口，可提前并行。状态以最后核验为准，未安排后台定时开发。'
 const priorities='P0 影响真实交付或控制权，P1 提升工作与生活体验，P2 先用隔离样例探索。负责方向表示开发分工，居民账号与实际执行端分开核验。'
 const gates='先让范德从自己的公开资料里找出与“自主提问”有关的材料。打开原文核对，要求换一个角度，再亲自采纳或驳回。返回小岛，旧稿、修改依据和最终作品都还在。'
 const time=read('src/plan/verified-at.txt','utf8').trim()
 const criteria='“已验证”指当前任务的本机验收条件已有证据。涉及外部身份和长期使用的部分单列。计划日期是复验窗口，可根据真实工作调整。'
 const labels=['已验证','部分可用','开发中','待接入','待验证','计划中']
-const counts=labels.map(k=>[k,items.filter(x=>x.state===k).length])
-assert.equal(counts.reduce((n,[,k])=>n+k,0),64,'存在未知状态')
-const md=['# 懿世界 · 建设计划',overview,'快照 '+time+'（北京时间）','## 首项验收',gates,priorities,counts.map(([k,v])=>k+' '+v).join('　')]
-md.push(criteria,'## 接下来优先做什么',...items.filter(t=>t.state!=='已验证').map(t=>'**'+t.id+'　'+t.name+'　·　'+t.state+'**　'+t.entry),'## 第一周试用清单','以下是建议的日程，没有设置自动派单、消息或定时提醒。',...weekly.map(([d,t,n,m,e])=>'### '+d+'　'+t+'　'+n+'\n\n'+m+'\n\n**留下的证据**　'+e))
-for(let [i,[n,date,d]] of phases.entries()){
- md.push('## '+n+'　'+date,d)
- for(let a of items.filter(x=>x.phase===i))md.push('### '+a.id+'　'+a.name+'　·　'+a.state,a.area+' / '+a.priority+' / '+a.owner+'负责 / 前置 '+a.requires,'- **做法**　'+a.action+'\n- **验收**　'+a.goal+'\n- **证据与缺口**　'+a.proof+'\n- **试用路径**　'+a.entry)
+function countsFor(rows){
+ const result=labels.map(k=>[k,rows.filter(x=>x.state===k).length])
+ assert.equal(result.reduce((n,[,k])=>n+k,0),rows.length,'存在未知状态')
+ return result
 }
-md.push('## 90 天目标与计数规则',...metrics.map(a=>'**'+a[0]+'**　'+a[1]+'。'+a[2]))
+const counts=countsFor(items)
+qworld.counts=countsFor(qworld.items)
+const data={items,phases,metrics,counts,weekly,time,overview,gates,qworld}
+const summary=values=>values.map(([k,v])=>k+' '+v).join('　')
+const md=['# 懿世界 · 建设计划',overview,'原计划 64 项　·　[Qworld 世界生成引擎 7 项](#qworld)　·　两条路线分别计数。','原计划快照 '+time+'（北京时间）','## 首项验收',gates,priorities,summary(counts)]
+md.push(criteria,'## 接下来优先做什么',...items.filter(t=>t.state!=='已验证').map(t=>'**'+t.id+'　'+t.name+'　·　'+t.state+'**　'+t.entry),'## 第一周试用清单','以下是建议的日程，没有设置自动派单、消息或定时提醒。',...weekly.map(([d,t,n,m,e])=>'### '+d+'　'+t+'　'+n+'\n\n'+m+'\n\n**留下的证据**　'+e))
+function outline(track,level,heading){
+ for(const [i,[name,date,goal]] of track.phases.entries()){
+  md.push(level+' '+name+'　'+date,goal)
+  for(const a of track.items.filter(x=>x.phase===i))md.push(level+'# '+a.id+'　'+a.name+'　·　'+a.state,a.area+' / '+a.priority+' / '+a.owner+'负责 / 前置 '+a.requires,'- **做法**　'+a.action+'\n- **验收**　'+a.goal+'\n- **证据与缺口**　'+a.proof+'\n- **试用路径**　'+a.entry)
+ }
+ md.push(level+' '+heading,...track.metrics.map(a=>'**'+a[0]+'**　'+a[1]+'。'+a[2]))
+}
+outline(data,'##','90 天目标与计数规则')
+md.push('## Qworld',qworld.overview,'并行计划快照 '+qworld.time+'（北京时间）',summary(qworld.counts),'**首次试用**　'+qworld.gates)
+outline(qworld,'###','世界生成引擎验收口径')
 write('建设计划.md',md.join('\n\n')+'\n')
 mkdirSync('dist',{recursive:true})
-write('dist/plan-data.json',JSON.stringify({items,phases,metrics,counts,weekly,time}))
+write('dist/plan-data.json',JSON.stringify(data))
 const cover=read('src/interface/assets/fallback.webp').toString('base64')
-const page='<!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>懿世界 · 90 天建设计划</title><style>'+read('src/plan/page.css')+'</style><body><main><header><div class="hero"><div><small>懿世界　/　风铃岛　　'+time+' · 北京时间</small><h1>懿世界的<br>90 天建设计划</h1><p>六位岛民，四座岛。先和一位伙伴做成一件事，再让整个小队学会接力。</p><a href="#task-06" class="start">从第一份委托开始　↗</a></div><img width="1280" height="820" src="data:image/webp;base64,'+cover+'" alt="风铃岛实景，六位常住居民围绕广场和红枫书屋"></div><div class="summary"><b>64 项建设任务</b><a href="#next">还缺哪几步 ↓</a></div><section id="counts"></section><section id="route" aria-label="按阶段筛选"></section><p class="sub">'+criteria+'</p></header><details id="next"><summary>接下来优先做什么</summary><p>这里只列仍需实测、本人判断或外部接入的任务。点标题看具体做法。</p><div id="needs"></div></details><details id="week"><summary>第一周试用清单　·　每天做一件事</summary><p>这是建议的日程。没有设置自动派单、消息或定时提醒。</p></details><details id="rules"><summary>排期、分工与验收规则</summary><p>'+overview+'</p><p>'+priorities+'</p><blockquote><b>第一项验收</b><br>'+gates+'</blockquote></details><nav><input placeholder="搜任务、编号、岗位或目标…" aria-label="搜索"><select aria-label="阶段"></select><select aria-label="进度"></select><select aria-label="优先级"></select><select aria-label="方向"></select><button id="clear">重置</button><a href="#metrics">目标口径 ↓</a></nav><div id="found"></div><div id="tasks"></div><section id="metrics"><h2>怎么衡量成长</h2></section></main><script>const data='+JSON.stringify({items,phases,metrics,counts,weekly}).replaceAll('<','\\u003c')+';\n'+read('src/plan/page.js')+'</script></body></html>'
-for(let file of ['建设计划.html','dist/plan.html'])write(file,page)
-console.log(counts)
-
+const page=`<!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>懿世界 · 90 天建设计划</title><style>${read('src/plan/page.css')}</style>
+<body><main>
+<header>
+ <div class="hero">
+  <div><small id="stamp"></small><h1>懿世界的<br>90 天建设计划</h1><p id="intro"></p><a class="start"></a></div>
+  <img width="1280" height="820" src="data:image/webp;base64,${cover}" alt="风铃岛实景，六位常住居民围绕广场和红枫书屋">
+ </div>
+ <div id="tracks" role="group" aria-label="并行建设路线">
+  <a href="#original"><b>懿世界 · 应用与协作</b><span></span></a>
+  <a href="#qworld"><b>Qworld · 世界生成引擎</b><span></span></a>
+ </div>
+ <div class="summary"><b></b><a href="#next">还缺哪几步 ↓</a></div>
+ <section id="counts" aria-label="按进度筛选"></section>
+ <section id="route" aria-label="按阶段筛选"></section><p class="sub">${criteria}</p>
+</header>
+<details id="next"><summary>接下来优先做什么</summary><p>这里列出本路线尚未完成验证的任务。点标题看具体做法。</p><div id="needs"></div></details>
+<details id="week"><summary>第一周试用清单　·　每天做一件事</summary><p>这是建议的日程。没有设置自动派单、消息或定时提醒。</p></details>
+<details id="rules"><summary>排期、分工与验收规则</summary><p>${overview}</p><p>${priorities}</p><blockquote><b>第一项验收</b><br><span></span></blockquote></details>
+<nav><input placeholder="搜任务、编号、岗位或目标…" aria-label="搜索"><select aria-label="阶段"></select><select aria-label="进度"></select><select aria-label="优先级"></select><select aria-label="方向"></select><button id="clear">重置</button><a href="#metrics">目标口径 ↓</a></nav>
+<div id="found" role="status"></div><div id="tasks"></div><section id="metrics"></section>
+</main>
+<script>const data=${JSON.stringify(data).replaceAll('<','\\u003c')};
+${read('src/plan/page.js')}</script></body></html>`
+for(const file of ['建设计划.html','dist/plan.html'])write(file,page)
+console.log('原计划',summary(counts))
+console.log('Qworld',summary(qworld.counts))

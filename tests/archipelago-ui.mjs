@@ -239,7 +239,9 @@ async function run(width,height,flat=false){
   const saved=atlas().islands[0]
   assert.equal(saved.name,'潮声岛')
   assert.equal(saved.biome,'coast')
-  assert.deepEqual(saved.plots,[{slot,kind:'library',name:'潮声书屋',color:first?'blue':'coral',action:'meet',host:'fande'}])
+  const venueId=saved.plots[0].venueId
+  assert.match(venueId,/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/)
+  assert.deepEqual(saved.plots,[{slot,kind:'library',name:'潮声书屋',color:first?'blue':'coral',action:'meet',host:'fande',venueId}])
   return structuredClone(saved)
  }
  try{
@@ -249,7 +251,7 @@ async function run(width,height,flat=false){
   app.engine.action('settings',{values:{time:'day'}})
   ctx=await browser.newContext({viewport:{width,height},isMobile:touch,hasTouch:touch,deviceScaleFactor:1,
    serviceWorkers:'block',permissions:[],acceptDownloads:false,reducedMotion:touch?'reduce':'no-preference'})
-  const reads=new Set(['state','revision','shelves'])
+  const reads=new Set(['state','revision','shelves','shelf-size'])
   const writes=new Set(['pair','island-talk','island-approve','island-place','island-forget','undo-build'])
   await ctx.route('**/*',r=>{
    const req=r.request(),u=new URL(req.url()),api=u.pathname.startsWith('/api/'),path=u.pathname.slice(5)
@@ -332,7 +334,7 @@ async function run(width,height,flat=false){
   await press(button(single?'sheet':where,'改建这里'))
   await el('talkInput').waitFor()
   assert.match(await el('talkAnswer').innerText(),/潮声书屋/)
-  assert.deepEqual(posts('island-place'),[single?{id:first.id,slot:'left'}:{id:first.id}])
+  assert.deepEqual(posts('island-place'),[{id:first.id,region:'main',version:atlas().version,...(single?{slot:'left'}:{})}])
   await send(paint,red,left)
   await snap('paint')
   if(touch&&!flat){
@@ -346,6 +348,7 @@ async function run(width,height,flat=false){
    await view(false,'center')
   }
   assert.equal(changed.id,first.id)
+  assert.equal(changed.plots[0].venueId,first.plots[0].venueId)
   assert.equal(changed.seed,first.seed)
   assert.deepEqual(atlas().undo.before,first)
   step='撤销前先取消确认，再执行撤销'

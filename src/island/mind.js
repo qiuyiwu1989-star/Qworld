@@ -10,7 +10,10 @@ import {missingTerms,spokenRevision} from './revision.js'
 import {choiceRequest,parseChoice} from './choice.js'
 import {planTeam,grouping} from './teamwork.js'
 import {constructionIntent,planConstruction} from './build.js'
-import {position,purpose,landscape} from '../shared/place-names.js'
+import {position,purpose,landscape,floorName} from '../shared/place-names.js'
+import {regionOf,regionNames,regions,occupiedRegions} from '../../Qworld/regions.js'
+import {areaIn} from './spatial.js'
+import {hasVenue} from './site-words.js'
 import {lookupShelf} from './shelf.js'
 import {mentions,requestedPeople,safetyIntent,islandTool} from './tools.js'
 
@@ -149,19 +152,23 @@ export function makeIsland({engine,library,infer,available}){
  // Selecting an existing place gives one temporary turn a narrow, trusted
  // context. The browser can never submit building definitions for approval.
  function place(body){
-  must(plain(body)&&Object.keys(body).every(k=>['id','slot'].includes(k))&&typeof body.id==='string','请从群岛选择一座岛。')
+  must(plain(body)&&Object.keys(body).every(k=>['id','slot','version','region'].includes(k))&&typeof body.id==='string','请从群岛选择一座岛。')
   const {settings,atlas}=engine.getState()
   must(available()&&!settings.paused&&settings.limit&&settings.islandLimit,'本机对话暂不可用，请检查通道和设置。',409)
   const island=atlas.islands.find(i=>i.id===body.id)
   const picked=island?.plots.find(p=>p.slot===body.slot)
+  if(Object.hasOwn(body,'version'))must(body.version===atlas.version,'群岛已经变化，请重新选中要改的地方。',409)
+  if(Object.hasOwn(body,'region'))must(regions.includes(body.region),'请从群岛选择一处片区。')
+  const region=body.region||(picked?regionOf(picked.slot):'main')
+  if(picked)must(regionOf(picked.slot)===region,'场所位置已变化，请重新选择。',409)
   must(island&&(!Object.hasOwn(body,'slot')||picked),'这座岛或这处场所已经变化，请重开群岛。',409)
   const name=picked?.name||island.name
-  const layout=island.plots.map(p=>position[p.slot]+'是「'+p.name+'」').join('，')
+  const layout=island.plots.filter(p=>regionOf(p.slot)===region).map(p=>position[p.slot]+'是「'+p.name+'」'+(p.levels?'（'+floorName(p.levels)+'）':'')).join('，')
   const output=picked?
-    '在「'+island.name+'」'+position[picked.slot]+'，'+role(picked.host).name+' 在「'+picked.name+'」接待，可以'+purpose[picked.action]+'。想怎么改？':
-    '这是「'+island.name+'」，'+landscape[island.biome]+'风景。'+(layout?layout+'。':'现在岛上还空着。')+'想让这里多点什么？'
+    '在「'+island.name+'」'+position[picked.slot]+'，'+role(picked.host).name+' 在「'+picked.name+'」'+(picked.levels?'（'+floorName(picked.levels)+'）':'')+'接待，可以'+purpose[picked.action]+'。想怎么改？':
+    '这是「'+island.name+'」的'+regionNames[region]+'，'+landscape[island.biome]+'风景。'+(layout?layout+'。':'现在这里还空着。')+'想让这里多点什么？'
   const snapshot={speaker:'claude',sources:[],action:'造岛',message:'接着改「'+name+'」',output}
-  const site={island:structuredClone(island),version:atlas.version,slot:body.slot||'',proposed:false}
+  const site={island:structuredClone(island),version:atlas.version,slot:body.slot||'',region,proposed:false}
   const id=ticket(),expires=now()+windowMs
   remember(id,{expires,brief:{...snapshot,site}})
   return {id,...snapshot,expires,turns:[],usage:[],trace:[],hint:'只带上这座岛的布局。说一句改动，先看预览。',basis:'选中的地方',canKeep:false}
@@ -186,7 +193,7 @@ export function makeIsland({engine,library,infer,available}){
    const result=engine.applyBuild(fields)
    delete frame.invite
    if(result.removed)delete frame.brief.site
-   else frame.brief.site={island:fields.island,version:result.version,slot:frame.brief.site.slot,proposed:false}
+   else frame.brief.site={island:fields.island,version:result.version,slot:frame.brief.site.slot,region:frame.brief.site.region,proposed:false}
    frame.brief.output=result.removed?'已收起「'+fields.island.name+'」。':'「'+fields.island.name+'」已保存在群岛。'
    return {kind,...result}
   }
@@ -201,17 +208,25 @@ export function makeIsland({engine,library,infer,available}){
   return {ok:true}
  }
  async function speak(body,signal,emit=()=>{}){
-  must(plain(body)&&Object.keys(body).every(x=>['message','target','previous','shore'].includes(x)),'只接收本轮问题、岗位、所在岛和所选上文。')
+  must(plain(body)&&Object.keys(body).every(x=>['message','target','previous','shore','region'].includes(x)),'只接收本轮问题、岗位、所在岛和所选上文。')
+  if(Object.hasOwn(body,'region'))must(regions.includes(body.region),'请核对当前岛屿和片区。')
   const message=string(body.message,1200),target=body.target?idOf(body.target):''
   if(body.target!==undefined)must(body.target===''||target,'请选岛上的常住伙伴')
   if(Object.hasOwn(body,'previous'))must(typeof body.previous==='string','请核对要延续的对话')
-  const prior=body.previous?getFrame(body.previous).brief:null
+  let prior=body.previous?getFrame(body.previous).brief:null
   let location
   if(Object.hasOwn(body,'shore')){
    const {atlas}=engine.getState()
    const island=atlas?.islands.find(i=>i.id===body.shore)
    must(island,'岛屿已变化，请重新从码头出发。',409)
-   location={island,version:atlas.version,slot:'',proposed:false}
+   location={island,version:atlas.version,slot:'',region:body.region||'main',proposed:false}
+  }else if(body.region){
+   // Only a server-held preview can be viewed before a shore exists.
+   // Browsing another shore changes this edit's focus, never the saved frame.
+   const site=prior?.site
+   must(site?.proposed&&!site.remove,'请从群岛或当前草图选择片区。')
+   must(occupiedRegions(site.island).includes(body.region),'草图里的片区已经变化，请重新选择。',409)
+   if(body.region!==site.region)prior={...prior,site:{...site,region:body.region,slot:''}}
   }
   must(!busy,'另一位伙伴还在回答，请稍候。',409)
   must(available(),'这台电脑的离线千问未就绪。没有把问题交给外部模型。',503)
@@ -245,7 +260,10 @@ export function makeIsland({engine,library,infer,available}){
    try{choice=parseChoice(selected)}catch{must(false,'没弄清要请哪一位帮忙。你可以换个说法，或者直接点伙伴。',422)}
    // A visitor on their own island can just say “再加一座灯塔”. Physical
    // context is never attached to ordinary chat, writing, or model routing.
-   const anchored=location&&(!prior||prior.action==='造岛'&&!prior.site?.proposed&&prior.site?.island.id!==location.island.id)
+   const anchored=location&&!prior?.selected&&(!prior||
+    !prior.site&&(hasVenue(message)||areaIn(message))||
+    prior.action==='造岛'&&!prior.site?.proposed&&
+    (prior.site?.island.id!==location.island.id||body.region&&prior.site?.region!==body.region))
    const task=constructionIntent(anchored?{...context,prior:{site:location}}:context,engine.getState().atlas)
    if(task?.previousDraft){
     prune()

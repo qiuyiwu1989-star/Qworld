@@ -102,13 +102,18 @@ export function createConversation(c){
   speakerNode.disabled=!!abort
   screen.dataset.stage=mode;cover()
  }
+ let placeRequest=null
  function purge(){
+  placeRequest=null
   const ids=history.map(h=>h.id)
   clearTimeout(expiryTimer);history=[];warning='';mail=false
   if(ids.length)c.request('island-forget',{ids}).catch(()=>{})
  }
  function close(background=false){
   if(!active&&!parked)return
+  // A sign chosen on a chart overrides the current shore only while this
+  // conversation is open. Resuming after a walk uses the new physical shore.
+  placeRequest=null
   parked=!!abort&&background===true
   active=false;stopDictation()
   if(!parked){
@@ -164,18 +169,22 @@ export function createConversation(c){
  }
  // Keep the rest of the page's conversation available in history. A selected
  // island, just like a selected draft, is explicitly brought into this turn.
- async function design(id,slot){
+ async function design(id,slot,region='main',suggestion=''){
   if(abort||inFlight||parked){say('先看看伙伴的回信，再来改建这里。');return}
   if(!enabled()||allow()){say(allow()||'本机千问还没就绪。',true);return}
-  const where=c.room(),page=$('sheet').firstElementChild
+  if(suggestion&&draft.trim()&&draft.trim()!==suggestion&&!confirm('用扩建建议替换还没发出的草稿？'))return
+  const where=c.room(),page=$('sheet').firstElementChild,version=c.state().atlas.version
+  const shore=c.coast.shore,at=c.coast.region
   inFlight=true
   try{
-   const result=await c.request('island-place',slot?{id,slot}:{id})
-   if(active||c.room()!==where||!$('panel').hidden&&$('sheet').firstElementChild!==page){
+   const result=await c.request('island-place',{id,region,version,...(slot?{slot}:{})})
+   if(active||c.room()!==where||shore!==c.coast.shore||at!==c.coast.region||version!==c.state().atlas.version||!$('panel').hidden&&$('sheet').firstElementChild!==page){
     c.request('island-forget',{ids:[result.id]}).catch(()=>{})
     return
    }
    remember(result)
+   placeRequest={id:result.id,region,picked:true}
+   if(suggestion)draft=suggestion
    open()
   }finally{inFlight=false}
  }
@@ -191,10 +200,11 @@ export function createConversation(c){
   compose(true)
   greeting?.setSelectionRange?.(draft.length,draft.length)
  }
- function resume(frame){
+ function resume(frame,region){
   if(abort||parked||inFlight)return say('先看完这一轮对话。')
   if(!history.includes(frame)||frame.expires<=Date.now())return say('草图已过期，请重新描述想要的地方。',true)
   history=history.filter(x=>x!==frame).concat(frame)
+  placeRequest={id:frame.id,region}
   theme='';chosen=''
   open()
  }
@@ -415,7 +425,7 @@ export function createConversation(c){
  async function followOffer(offer){
   const {kind,key}=offer
   if(kind==='example')return fill(buildExample)
-  if(kind==='sail')return leave(()=>c.coast.sail(key))
+  if(kind==='sail')return leave(()=>c.coast.sail(key,offer.region))
   if(kind==='sketch'){
    const prior=history.slice().reverse().find(h=>h.offer?.kind==='build'&&!h.offer.done)
    if(prior)return leave(()=>c.coast.preview(prior))
@@ -424,7 +434,7 @@ export function createConversation(c){
   if(kind==='build'){
    const frame=last()
    if(!frame||frame.offer!==offer||inFlight)return
-   if(offer.done)return leave(()=>offer.done.removed?c.first('atlas'):c.coast.sail(offer.done.id))
+   if(offer.done)return leave(()=>offer.done.removed?c.first('atlas'):c.coast.sail(offer.done.id,offer.region))
    return leave(()=>c.coast.preview(frame))
   }
   if(kind==='confirm'){
@@ -511,8 +521,13 @@ export function createConversation(c){
   setSpeaker(chosen||previous?.speaker||'hermes','working')
   live.textContent='本机处理中'
   try{
-   const shore=c.coast.shore
-   const result=await c.talkRequest({message,target:chosen,previous:previous?.id||'',...(shore?{shore}:{})},controller.signal,e=>{
+   const shore=c.coast.shore,chosenPlace=placeRequest&&placeRequest.id===previous?.id?placeRequest:null
+   // A sign selected on the map can be on another shore. Use its server-
+   // held context once, then return to the visitor's current location.
+   const location=chosenPlace?.picked?{}:chosenPlace?.region&&previous.offer?.kind==='build'&&!previous.offer.done
+    ?(chosenPlace.region!==previous.offer.region?{region:chosenPlace.region}:{})
+    :shore?{shore,region:c.coast.region}:{}
+   const result=await c.talkRequest({message,target:chosen,previous:previous?.id||'',...location},controller.signal,e=>{
     if((active||parked)&&abort===controller)receiving(e)
    })
    if(controller.signal.aborted||(!active&&!parked)||abort!==controller)return

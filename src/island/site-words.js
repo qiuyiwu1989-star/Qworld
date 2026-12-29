@@ -1,5 +1,7 @@
 import {roster} from '../runtime/roster.js'
 import {validName} from '../shared/atlas.js'
+import {areaIn,heightOf} from './spatial.js'
+import {regions,regionNames} from '../../Qworld/regions.js'
 
 // Names, quoted examples and negations should never turn into extra buildings.
 const kinds={
@@ -47,7 +49,15 @@ const use={
 }
 const compass={left:/左|西边|西侧/,center:/中间|中部|正中|中心|中央|当中|居中/,right:/右|东边|东侧/}
 const splitOn=/[、，。！？,;；\n]|以及|并且|和|或者|还有|再来|再放|再建|再加|再添/g
-export const bare=s=>s.replace(/[《「『“"'‘][^》」』”"'’\n]*[》」』”"'’]/g,' ')
+const quoted=/[《「『“"'‘]([^》」』”"'’\n]*)[》」』”"'’]/g
+export const bare=s=>s.replace(quoted,' ')
+const normalized=s=>s.normalize('NFKC').toLowerCase()
+// A building can have "书屋" as its actual sign. Without quotes that word
+// names a type on the current shore, never a remote building with that sign.
+export const quotesSign=(s,name)=>[...s.matchAll(quoted)].some(m=>normalized(m[1])===normalized(name))
+export const mentionsSign=(s,name)=>quotesSign(s,name)||!venueKind(name)&&
+ !/^(?:主岸|北岸|东湾|左边|右边|中间|这里|这边|这间|中央)$/.test(name)&&normalized(bare(s)).includes(normalized(name))
+export const here=s=>/(?:这里|这边|这片|这(?:一)?(?:间|栋|家|处)|这个区|当前(?:片区|选中))/.test(bare(s))
 export const positive=s=>s.replace(/(?:不需要|不想要?|不加|不要|不用|(?<![分特个区类])别|无需|不必|去掉|不再|先不)(?!叫|是)[^，、。；,;！\n]*?(?=换成|换为|改成|改为|而是|就要|只要|[，、。；,;！\n]|$)/g,' ')
 const find=(text,book)=>{
  const matches=Object.entries(book).map(([key,r])=>[key,r.exec(text)]).filter(([,m])=>m)
@@ -61,7 +71,7 @@ export const resident=s=>roster.filter(r=>s.toLowerCase().includes(r.name.toLowe
 export const directed=s=>where(s.match(/(?:往|向|放|搬|移|挪|挪动|移动|放置|摆|换|建)(?:到|在|去)?(?:最|正)?(左|右|中间|中央|中心|当中|西边|东边|正中|西侧|东侧)/)?.[1]||s)
 export const newLand=s=>/(?:另|新)(?:造|来|开|建|做|增|创|添|加|生成|设计|给我|要|想要)?(?:一|个|座|一座|一个|的|一片){0,2}(?:小|海)?岛(?!上|的)|(?:建|造|开|做|要|想|设计|生成|给我|来|添|增加|新建|创建|想有|拥有|希望有|想有个)(?![造立]?(?:个|一个|一座)?(?:岛上|岛内|岛边))[^。；，,]{0,23}岛(?!上|内|边|主|民|外)/.test(s)
 export const additional=s=>/(?:再|还|多|新|另)?(?:加[个一座间栋上处]|多加|添|增加|新增|增设|再来|加建|加盖|建(?!议|立项目|立团队)|盖|造|搭(?!档|配)|留给|(?<!参)加(?!入|油)|修一|摆|放[一在到个座上]|开一|开个|开间|开家|立一|来一|来个|种上|创造|创建|设计(?!师|展|感|图)|规划|想要|想有|想开|想住|弄[个一]|给我[一个座间]|生成|做一|做个|长出|拓展|扩展|开辟|打造)/.test(s)
-export const editTerms=s=>/改成|改到|改作|改为|改名|命名|叫做|就叫|叫它|把.{0,14}叫|取名|取个|名字|改造|换|变|改建|搬|移|挪|左[一边移挪]|右[一边移挪]|居中|重新|装修|调整|接待|负责|当店长|做店长|主理|屋顶|屋檐|配色|涂成|颜色|拆|移除|拿走|收起|撤下|搬走|不要了|去掉|撤掉|取消|推倒|换个样子|刷成/.test(s)
+export const editTerms=s=>/改成|改到|改作|改为|改名|命名|叫做|就叫|叫它|把.{0,14}叫|取名|取个|名字|改造|换|变|改建|搬|移|迁到|迁往|迁去|迁至|挪|左[一边移挪]|右[一边移挪]|居中|重新|装修|调整|接待|负责|当店长|做店长|主理|屋顶|屋檐|配色|涂成|颜色|拆|移除|拿走|收起|撤下|搬走|不要了|去掉|撤掉|取消|推倒|换个样子|刷成/.test(s)
 export const removeTerms=s=>/(?:拆除?|移除|拿走|收起|撤下|搬走|去掉|撤掉|推倒|不要了|拆掉|拆了|收走|移走|删掉|删除)/.test(s)
 export const islandSubject=s=>/岛名|改岛|岛的名字|岛屿|这座岛|整个岛|整座岛|这个岛|小岛|此岛|把岛|给岛|海岛/.test(s)
 
@@ -99,17 +109,29 @@ export function wishes(raw,landOnly=false){
  for(let i=1;i<places.length;i++){
   const prev=places[i-1].end,next=places[i].at
   const breaks=[...content.slice(prev,next).matchAll(splitOn)]
-  const b=breaks.at(-1)
+  // In "北岸建书屋，东湾再来间画室" the new address belongs to the
+  // second request. Keep the words before its verb when cutting the clause.
+  const b=breaks.findLast(m=>!m[0].startsWith('再'))||breaks.at(-1)
   cuts.push(b?prev+b.index+b[0].length:prev)
  }
+ let region
  const parts=places.flatMap((p,i)=>{
   const left=cuts[i],right=cuts[i+1]??content.length
   const s=content.slice(left,right)
+  region=areaIn(s)||region
+  const height=heightOf(s)
   const named=names.find(n=>places.length===1||n.at>=left&&n.at<right)
   const count=s.slice(0,p.at-left).match(/([两俩二三四五六七八九十2-9]|\d{2,})[处间栋个座幢家所][^，。；、]{0,9}$/)?.[1]
-  const n=!count?1:/^[两俩二2]$/.test(count)?2:/^[三3]$/.test(count)?3:4
-  const spots=n===2&&/左右|两侧|左.{0,4}右/.test(s)?['left','right']:[directed(s)]
-  return Array.from({length:n},(_,j)=>({kind:p.kind,slot:spots[j],name:j?undefined:named?.name,color:tone(s),action:activity(s.replace(venues,'')),host:resident(s)}))
+  const row=/左.{0,3}中.{0,3}右.{0,3}各/.test(s)
+  const both=/(?:左右|两侧|两边|左.{0,4}右).{0,3}各/.test(s)
+  let n=!count?1:/^[两俩二2]$/.test(count)?2:/^[三3]$/.test(count)?3:4
+  if(row||both)n*=row?3:2
+  const spots=row?['left','center','right']:n===2&&/左右|两边|两侧|左.{0,4}右/.test(s)?['left','right']:[directed(s)]
+  const across=/(?:各|分别)/.test(s)?regions.filter(r=>s.includes(regionNames[r])):[]
+  return (across.length>1?across:[region]).flatMap(zone=>Array.from({length:n},(_,j)=>({
+   kind:p.kind,slot:spots[j],region:zone,height,name:j?undefined:named?.name,
+   color:tone(s),action:activity(s.replace(venues,'')),host:resident(s)
+  })))
  })
  return {content,parts,islandName,bad,sign:names[0]?.name}
 }

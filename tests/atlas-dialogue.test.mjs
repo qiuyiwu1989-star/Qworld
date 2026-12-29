@@ -9,7 +9,7 @@ import {checkAtlas} from '../src/runtime/atlas.js'
 import {must} from '../src/runtime/store.js'
 
 const home={id:randomUUID(),name:'松果岛',biome:'coast',seed:123,plots:[
- {slot:'center',name:'萤火书屋',action:'meet',kind:'library',host:'fande',color:'blue'}
+ {venueId:randomUUID(),slot:'center',name:'萤火书屋',action:'meet',kind:'library',host:'fande',color:'blue'}
 ]}
 const atlas={version:3,islands:[home],undo:null}
 const sample='灵感岛|樱花\n右边|咖啡馆|花间茶室|玫瑰粉|写日记|小邱'
@@ -46,7 +46,9 @@ test('七十六句原有岛上口语不进入造岛分支，包括问路、办�
 })
 test('接待岗位、颜色、名字、活动和景色按原话，没点名的岛名由模型设计',async()=>{
  const {next,prompts}=await build(buildExample,null)
- assert.deepEqual(next.plots,[{slot:'center',name:'潮声书屋',kind:'library',color:'blue',action:'meet',host:'fande'}])
+ const venueId=next.plots[0].venueId
+ assert.match(venueId,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+ assert.deepEqual(next.plots,[{venueId,slot:'center',name:'潮声书屋',kind:'library',color:'blue',action:'meet',host:'fande'}])
  assert.equal(next.name,'灵感岛')
  assert.equal(next.biome,'coast')
  assert.equal(prompts.length,1)

@@ -47,6 +47,11 @@ try{
  assert(zipped(copy).every((body,i)=>body===original[i]),'设备包内容不一致')
  match('建设计划.html')
  match('建设计划.md')
+ phase='Qworld 单文件和独立包复建'
+ run(copy,process.execPath,['scripts/build-qworld.mjs'])
+ match('预览/Qworld.html')
+ const version=JSON.parse(readFileSync(join(copy,'Qworld/package.json'),'utf8')).version
+ match('预览/Qworld-'+version+'.zip')
  phase='公开书架和作品重建'
  for(const script of ['build','build-links'])run(copy,process.execPath,['src/library/'+script+'.mjs',website])
  for(const f of ['library.json','library-links.json'])match('local/'+f)
@@ -55,7 +60,7 @@ try{
  assert(!run(copy,'git',['status','--porcelain=v1','--untracked-files=normal']),'按提交构建后源码有变化')
  clean()
  assert.equal(head,run(root,'git',['rev-parse','HEAD']).trim())
- console.log('通过 · 离线安装、'+files.length+' 个构建文件、两份建设计划、公开索引、作品引文和同题复测。临时副本将移除。')
+ console.log('通过 · 离线安装、'+files.length+' 个构建文件、两份建设计划、Qworld 单文件与独立包、公开索引、作品引文和同题复测。临时副本将移除。')
 }catch(e){
  console.error('未完成 · '+phase+(phase==='离线恢复依赖'?'。请先在本机备齐 package-lock.json 对应的 npm 缓存。':e.code==='ERR_ASSERTION'?'。'+e.message.split('\n')[0]:'。请核对本机依赖与公开资料源。'))
  process.exitCode=1

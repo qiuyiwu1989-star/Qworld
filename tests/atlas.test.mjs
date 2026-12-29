@@ -47,7 +47,7 @@ function setup(t,path=':memory:'){
 test('地形、场所、互动均有固定范围，名称只可用中英数字与内部间隔符',()=>{
  assert.equal(islandLimit,12)
  assert.deepEqual(biomes,['coast','forest','blossom','autumn','snow','night'])
- assert.deepEqual(slots,['left','center','right'])
+ assert.deepEqual(slots,['left','center','right','north-left','north-center','north-right','east-left','east-center','east-right'])
  assert.deepEqual(kinds,['cottage','library','cafe','studio','workshop','lighthouse','garden','stage','observatory'])
  assert.deepEqual(colors,['blue','mint','coral','honey','violet','rose'])
  assert.deepEqual(actions,['meet','library','diary','exhibits','progress','skills','compose','memory','timeline','talk'])
@@ -170,11 +170,11 @@ test('提案与导入共用严格结构校验，拒绝额外数据、越权互�
  }
  assert.deepEqual(x.atlas(),empty)
 })
-test('十二座岛、三个位置和全部互动均可用，满额仍能改建、移除和撤销',t=>{
+test('十二座岛、三个片区九个位置和全部互动均可用，满额仍能改建、移除和撤销',t=>{
  const x=setup(t),created=[]
  const pick=(items,i)=>items[i%items.length]
  for(let i=0;i<islandLimit;i++){
-  const plots=slots.map((slot,p)=>plot({slot,name:'屋'+p,kind:pick(kinds,i+p),host:pick(roster,i+p).id,
+  const plots=slots.map((slot,p)=>plot({slot,venueId:randomUUID(),name:'屋'+p,kind:pick(kinds,i+p),host:pick(roster,i+p).id,
    action:pick(actions,i+p),color:pick(colors,i+p)}))
   const island=isle('Hill '+i,{seed:i+1,biome:pick(biomes,i),plots})
   created.push(island)

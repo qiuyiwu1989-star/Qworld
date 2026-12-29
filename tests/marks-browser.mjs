@@ -137,7 +137,13 @@ try{
  page.on('pageerror',e=>errors.push(e.message.slice(0,180)))
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,160))})
  await page.goto(app.origin+'/#'+app.key)
- await page.locator('#start').waitFor({state:'hidden'})
+ try{
+   await page.locator('#start').waitFor({state:'hidden'})
+ }catch(e){
+   const hint=await page.locator('#start').textContent({timeout:2000}).catch(()=>'页面不可读')
+   console.error('名签测试未进岛',String(hint).slice(0,250).replaceAll(app.key,'[会话]'),errors.slice(0,5).map(m=>m.replaceAll(app.key,'[会话]')))
+   throw e
+ }
  if(await page.locator('#flat').isVisible())throw Error('浏览器未启用 3D')
  const all=()=>page.waitForFunction(()=>window.probe?.current()?.rows.filter(m=>m.line).length===6)
  const settled=()=>page.waitForFunction(()=>window.probe.current().steady>=2)

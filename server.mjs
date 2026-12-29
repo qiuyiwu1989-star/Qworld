@@ -133,6 +133,7 @@ export async function serve({port=portNumber,folder=join(root,'local'),dir=join(
     if(route==='revision')return reply(res,200,{revision:store.state.revision,queueFault:engine.queueFault,day:dayKey()})
     if(route==='backup')return reply(res,200,backup(store.state))
     if(route==='history')return reply(res,200,history)
+    if(route==='shelf-size')return reply(res,200,{count:library.items.length})
     if(route==='shelves')return reply(res,200,library.items)
     if(route==='find'){
      const q=string(params.get('q')||'',240,false),kind=params.get('kind')||undefined

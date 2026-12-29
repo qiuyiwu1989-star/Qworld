@@ -2,7 +2,10 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 const wood=0x995738,milk=0xffefc2,brown=0x663e34,ink=0x312e36,leaf=0x55ac59,grass=0x8dcf60,sand=0xffda8c,red=0xeb5247
 function group(p,x=0,y=0,z=0){let g=new T.Group();p.add(g);g.position.set(x,y,z);return g}
-let mats=new Map()
+// The main world and its voyages share a palette. A standalone viewer can
+// own a shorter-lived one, independent of other renderers on the same page.
+const sharedMaterials=new Map()
+export function traveller(world,mats=sharedMaterials){
 function mesh(p,c,geo,x,y,z){
  if(!mats.has(c))mats.set(c,new T.MeshStandardMaterial({color:c,roughness:.86}))
  let m=new T.Mesh(geo,mats.get(c));p.add(m);m.position.set(x,y,z);return m
@@ -10,7 +13,6 @@ function mesh(p,c,geo,x,y,z){
 function ball(p,c,x,y,z,w,h=w,d=w){let m=mesh(p,c,new T.SphereGeometry(1,10,7),x,y,z);m.scale.set(w,h,d);return m}
 function box(p,c,x,y,z,w,h,d,r=.04){return mesh(p,c,r?new RoundedBoxGeometry(w,h,d,1,r):new T.BoxGeometry(w,h,d),x,y,z)}
 function cyl(p,c,x,y,z,r,h,b=r,n=16){return mesh(p,c,new T.CylinderGeometry(r,b,h,n),x,y,z)}
-export function traveller(world){
 const hero=group(world),feet=[]
 for(let s of [-1,1]){
  let f=group(hero,s*.166,.47,0);feet.push(f);ball(f,0x4a6774,0,-.16,0,.154,.206,.144);ball(f,brown,0,-.346,.04,.162,.131,.214)

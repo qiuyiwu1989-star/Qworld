@@ -1,12 +1,12 @@
 import * as T from 'three'
 import {group,tau,cream,chalk,gold,honey,navy,walnut,ink} from '../rooms/kit.js'
 import {rigid} from './batches.js'
-import {shape} from './shore.js'
+import {shape} from '../../Qworld/terrain.js'
 import {stream,survey,terrain} from './frontier-land.js'
 import {greenery} from './frontier-flora.js'
 import {clearings} from './frontier-clearings.js'
 import {frontierDetails} from './frontier-details.js'
-import {buildVenues} from './venues.js'
+import {mountVenues} from './venues.js'
 
 const {sin,cos}=Math
 
@@ -129,12 +129,14 @@ export function frontier(k,obstacles){
   greenery(k,plan,coast,obstacles)
   clearings(k,plan,obstacles)
   dockLights(k,plan,obstacles)
-  for(const {x,z} of plan.layout){
+  for(const {x,z,spec} of plan.layout){
     k.shade(k.scene,x-.48,.023,z-.228,5.61,4.632,.38,0x382237)
+    obstacles.push([x,z,spec.radius])
   }
-  buildVenues(k,plan.layout,obstacles)
   family(k)
   drift(k,plan)
   frontierDetails(k,plan,coast)
-  return {coast,layout:plan.layout,places:plan.layout.map(({id,plot})=>({id,title:plot.name}))}
+  const {layout}=plan
+  const places=layout.map(({id,plot})=>({id,title:plot.name}))
+  return {coast,layout,places,mount:()=>mountVenues(k,layout,places)}
 }

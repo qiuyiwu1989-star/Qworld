@@ -32,6 +32,8 @@ const {serve}=await import('../server.mjs').finally(()=>hook.deregister())
 const dir=join(root,'dist'),plan=JSON.parse(await readFile(join(dir,'plan-data.json'),'utf8'))
 const ids=Array.from({length:64},(_,i)=>String(i+1).padStart(2,'0'))
 assert.deepEqual(plan.items.map(i=>i.id),ids,'构建产物必须逐项提供 01 至 64')
+const qids=['Q01','Q02','Q03','Q04','Q05','Q06','Q07']
+assert.deepEqual(plan.qworld.items.map(i=>i.id),qids,'并行计划必须逐项提供 Q01 至 Q07')
 const library=createLibrary(['书章','演讲','幻灯','方法论','产品'].map((kind,i)=>({
  id:'entry-'+i,kind,title:'合成练习'+kind,source:'练习书架',
  summary:'用自主提问检查标题、证据和讨论路径。',text:'本次自主提问只使用合成资料。',
@@ -274,9 +276,43 @@ try{
    await board()
   }
  }
+ if(client==='webkit')await page.setViewportSize({width:320,height:744})
+ await button('Qworld · 7 项').click()
+ await words('世界生成引擎').waitFor()
+ for(const item of plan.qworld.items){
+  step=item.id+' '+item.name
+  const heading=item.id+' · '+item.name
+  await sheet.getByPlaceholder('找任务、岗位、关键词或自己的意见').fill(item.id.toLowerCase())
+  await words(heading).click()
+  await screen('planStep')
+  assert.equal(await page.locator('#title').innerText(),heading)
+  await words(item.entry).waitFor()
+  if(item.id==='Q04'){
+   await words('前置与后续工作').click()
+   const base=plan.items.find(t=>t.id==='10')
+   await words(base.id+' · '+base.name).click()
+   await words(base.entry).waitFor()
+   await back('planStep')
+   await words(item.entry).waitFor()
+  }
+  assert.ok(await sheet.evaluate(n=>n.scrollWidth<=n.clientWidth+2),'任务说明超宽 '+item.id)
+  await button('去试用').click()
+  await screen('atlas')
+  assert.equal(await page.locator('#title').innerText(),'我的群岛')
+  assert.ok(await sheet.evaluate(n=>n.scrollWidth<=n.clientWidth+2),'群岛入口超宽 '+item.id)
+  await back('planStep')
+  await button('去试用').waitFor()
+  assert.equal(await page.locator('#title').innerText(),heading)
+  await back('buildboard')
+  await words('世界生成引擎').waitFor()
+  assert.equal(await button('Qworld · 7 项').getAttribute('aria-pressed'),'true')
+  assert.equal(await sheet.getByPlaceholder('找任务、岗位、关键词或自己的意见').inputValue(),item.id.toLowerCase())
+  assert.ok(await sheet.evaluate(n=>n.scrollWidth<=n.clientWidth+2),'路线筛选超宽 '+item.id)
+  log(step+' → 我的群岛 → 原项')
+ }
  assert.deepEqual(app.store.state,before,'打开入口不应写入存档')
  assert.equal(app.engine.getState().calls,0)
- log('通过 '+seen.size+'/64，异常 '+errors.length)
+ log('通过 '+seen.size+'/64 和 Qworld '+qids.length+'/7，异常 '+errors.length)
  assert.deepEqual(errors,[])
  assert.equal(seen.size,64)
 }finally{

@@ -59,7 +59,7 @@ export function patch(s,delta){
  checkSettings(next,s.guests)
  s.settings=next
 }
-export const validPlanId=id=>typeof id==='string'&&/^(0[1-9]|[1-5][0-9]|6[0-4])$/.test(id)
+export const validPlanId=id=>typeof id==='string'&&/^(0[1-9]|[1-5][0-9]|6[0-4]|Q0[1-7])$/.test(id)
 export const fieldLimit=319999
 const safeStrings=(v,depth=0)=>{
  must(depth<14,'存档嵌套过深')

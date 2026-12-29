@@ -1,38 +1,24 @@
 import {isDeepStrictEqual} from 'node:util'
 import {roster} from '../shared/catalog.js'
-import {actions,biomes,colors,details,islandLimit,kinds,slots,validName} from '../shared/atlas.js'
+import {checkIsland,checkIslands} from '../../Qworld/schema.js'
 
 export const emptyAtlas=()=>({version:0,islands:[],undo:null})
-const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 const exact=(v,keys)=>v!==null&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype&&
  Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k))
-const list=(v,max)=>Array.isArray(v)&&v.length<=max&&Object.keys(v).length===v.length
-const sameNames=items=>new Set(items.map(a=>a.name.normalize('NFKC').toLowerCase())).size!==items.length
 const version=n=>Number.isSafeInteger(n)&&n>=0
 const label=(before,after)=>!after?'移除'+before.name:(before?'改建':'建成')+after.name
 const hostIds=roster.map(r=>r.id)
 
-function checkIsland(a,must){
- const decor=a&&Object.hasOwn(a,'details')
- must(exact(a,['id','name','seed','biome','plots',...(decor?['details']:[])])&&typeof a.id==='string'&&uuid.test(a.id),'岛屿编号或字段无效')
- must(validName(a.name),'岛名须为 1 至 12 字，可使用中英文、数字和内部间隔符')
- must(Number.isInteger(a.seed)&&a.seed>0&&a.seed<=2147483647&&biomes.includes(a.biome),'岛屿地形或主题无效')
- if(decor)must(list(a.details,details.length)&&new Set(a.details).size===a.details.length&&a.details.every(k=>details.includes(k)),'岛屿点缀无效或重复')
- must(list(a.plots,slots.length),'每座岛最多三个场所')
- for(const p of a.plots){
-  must(exact(p,['slot','kind','name','color','action','host']),'场所字段不完整或多余')
-  must(validName(p.name),'场所名须为 1 至 12 字，可使用中英文、数字和内部间隔符')
-  must(slots.includes(p.slot)&&kinds.includes(p.kind)&&colors.includes(p.color),'场所位置、类型或颜色无效')
-  must(actions.includes(p.action)&&hostIds.includes(p.host),'请选择有效的互动和常住伙伴')
+// A legacy island only acquires IDs as part of a real change. Editing a
+// proposal and returning to the old appearance must not consume its undo.
+export function sameBuild(before,after){
+ if(before?.plots.length&&!before.plots[0].venueId&&after?.plots[0]?.venueId){
+  return isDeepStrictEqual(before,{...after,plots:after.plots.map(({venueId,...p})=>p)})
  }
- must(new Set(a.plots.map(p=>p.slot)).size===a.plots.length,'每块地只能安排一个场所')
- must(!sameNames(a.plots),'同一座岛的场所不能重名')
+ return isDeepStrictEqual(before,after)
 }
-function checkIslands(islands,must){
- must(list(islands,islandLimit),'最多可建 '+islandLimit+' 座岛')
- for(const a of islands)checkIsland(a,must)
- must(new Set(islands.map(a=>a.id)).size===islands.length,'岛屿编号重复')
- must(!sameNames(islands),'岛屿重名，请换个名字')
+function checkLineage(before,after,must){
+ if(before?.plots[0]?.venueId&&after?.plots.length)must(!!after.plots[0].venueId,'改建时场所编号不能丢失')
 }
 
 // Retain just the last affected island and its position. Reconstruct and
@@ -50,17 +36,18 @@ function previousIslands(atlas,must){
   must(current&&index===islands.length-1,error)
   prior.pop()
  }else{
-  checkIsland(before,must)
-  must(before.id===id&&!isDeepStrictEqual(before,current),error)
+  checkIsland(before,must,hostIds)
+  must(before.id===id&&!sameBuild(before,current),error)
+  checkLineage(before,current,must)
   prior.splice(index,current?1:0,before)
  }
  must(undo.label===label(before,current),error)
- checkIslands(prior,must)
+ checkIslands(prior,must,hostIds)
  return prior
 }
 export function checkAtlas(atlas,must){
  must(exact(atlas,['version','islands','undo'])&&version(atlas.version),'群岛存档字段或版本无效')
- checkIslands(atlas.islands,must)
+ checkIslands(atlas.islands,must,hostIds)
  if(atlas.undo!==null)previousIslands(atlas,must)
 }
 function advance(n,must){
@@ -89,7 +76,7 @@ export function editAtlas(s,b,undo,must){
   atlas.undo=null
  }else{
   must(typeof b.remove==='boolean','请明确本次建造操作')
-  checkIsland(b.island,must)
+  checkIsland(b.island,must,hostIds)
   id=b.island.id
   removed=b.remove
   const islands=atlas.islands
@@ -98,9 +85,12 @@ export function editAtlas(s,b,undo,must){
   const before=islands[index]??null
   const after=removed?null:structuredClone(b.island)
   if(removed)must(before&&isDeepStrictEqual(before,b.island),'待移除的岛屿与当前记录不一致，请重新核对',409)
-  else must(!isDeepStrictEqual(before,after),'岛屿没有变化，无需重复建造',409)
+  else{
+   checkLineage(before,after,must)
+   must(!sameBuild(before,after),'岛屿没有变化，无需重复建造',409)
+  }
   islands.splice(index,before?1:0,...(after?[after]:[]))
-  checkIslands(islands,must)
+  checkIslands(islands,must,hostIds)
   atlas.undo={id,index,before,label:label(before,after)}
  }
  atlas.version=next

@@ -56,7 +56,6 @@ export function garden(k,g,p){
     bug.rotation.y=.734*cos(a)
     bug.rotation.z=.195*sin(2.145*a)
   })
-  return [3.718,1.738]
 }
 
 export function stage(k,g,p){
@@ -103,5 +102,4 @@ export function stage(k,g,p){
   solid(k,pennant,red,0,.108,0,[[0,0],[.564,.157],[0,.334]],.041)
   const phase=p.rand()*tau
   moving(k,pennant,t=>pennant.rotation.y=.215+.278*sin(t*2.217+phase))
-  return [3.841,1.851]
 }

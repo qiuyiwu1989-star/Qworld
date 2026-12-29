@@ -13,11 +13,11 @@ import {createLibrary} from '../src/library/index.js'
 function fixtures(){
  return [
   {id:randomUUID(),name:'松风岛',biome:'forest',seed:333,plots:[
-   {slot:'left',name:'潮声书屋',kind:'library',action:'library',host:'fande',color:'mint'},
-   {slot:'center',name:'指路灯塔',kind:'lighthouse',action:'timeline',host:'codex-m5',color:'honey'}
+   {venueId:randomUUID(),slot:'left',name:'潮声书屋',kind:'library',action:'library',host:'fande',color:'mint'},
+   {venueId:randomUUID(),slot:'center',name:'指路灯塔',kind:'lighthouse',action:'timeline',host:'codex-m5',color:'honey'}
   ]},
   {id:randomUUID(),name:'晴湾岛',biome:'coast',seed:777,plots:[
-   {slot:'right',name:'椰林咖啡',kind:'cafe',action:'meet',host:'hermes',color:'rose'}
+   {venueId:randomUUID(),slot:'right',name:'椰林咖啡',kind:'cafe',action:'meet',host:'hermes',color:'rose'}
   ]}
  ]
 }

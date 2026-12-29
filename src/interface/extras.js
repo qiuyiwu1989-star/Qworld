@@ -10,7 +10,7 @@ function more(c){
  wrap('tinted',el('b','今天想弄清什么？'),p(a.desk==='今天我想弄清什么？'?'在岛上找到一位伙伴，带着一个问题回家。':a.desk),row(link('写下心愿',()=>c.open('decor')),link('写日记',()=>c.open('diary')))),
  next&&line('接着上次的委托',short(next.title),()=>c.open('detail',{id:next.id}),'next','paper'),
  item('待办与来信',(s.todos||[]).filter(t=>!t.done).length+' 件待办　·　'+c.messages().length+' 条未读','news','mail'),
- item('建设手帐','按 64 项计划试用，记录哪些好用、哪些还得改','buildboard','flag'),
+ item('建设手帐','懿世界 64 项 · Qworld 世界生成引擎 7 项','buildboard','flag'),
  item('登岛指南','拜访 '+a.visited.length+' / 6　·　看海 '+a.stamps.length+' / 6','help','compass'),
  item('我的群岛',s.atlas?.islands.length?'已开通 '+s.atlas.islands.length+' 条航线 · 继续逛逛或改建':'说出想去的地方，让伙伴搭一座岛','atlas','boat'),
  item('码头与邻岛','读书、创造，或去拾光岛回忆','voyage','boat'),
@@ -29,7 +29,7 @@ function more(c){
  item('设置与存档','文字通道、声音、权限与恢复','settings','settings'),
  item('同题对照','同一题分别交给两条已就绪通道，分开确认','comparisons','circle'),
  item('验收题库','对照版本，展开看每道题的证据','evaluations','paper'),
- row(external('查看 64 项建设计划','/plan')))
+ row(external('查看两条建设路线','/plan')))
 }
 function help(c){
  const s=c.state(),a=s.settings,n=roster.findIndex(r=>!a.visited.includes(r.id))

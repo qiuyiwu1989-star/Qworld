@@ -152,7 +152,7 @@ function timeline(c,a){
  const display=e=>{
   const j=s.jobs.find(j=>j.id===e.ref),m=s.memories.find(m=>m.id===e.ref)
   const txt=time(e.at)+' · '+(e.actor==='owner'?'本人':e.actor==='system'?'岛上系统':namesOf(s,e.actor))
-  if(e.kind==='checkin'&&/^plan-\d\d$/.test(e.ref))return line(e.label,txt,()=>c.open('planStep',{id:e.ref.slice(5)}))
+  if(e.kind==='checkin'&&/^plan-Q?\d\d$/.test(e.ref))return line(e.label,txt,()=>c.open('planStep',{id:e.ref.slice(5)}))
   const project=s.projects?.find(p=>p.id===e.ref)
   if(project)return line(e.label+'　'+short(project.name,36),txt,()=>c.open('project',{id:project.id}))
   if(j){

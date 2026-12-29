@@ -1,6 +1,7 @@
 import {ExtrudeGeometry, Shape} from 'three'
 import {group, wood, cocoa, honey, gold, red, cream, chalk, teal, navy, leaf, pi, tau} from '../rooms/kit.js'
 import {rigid} from './batches.js'
+import {venueSeed} from '../../Qworld/terrain.js'
 
 // Three values per glaze keep roof edges legible at the scale of a whole island.
 const glazes={
@@ -11,8 +12,7 @@ const glazes={
 export function paint(k,plot){
   const [main,deep,light]=Object.hasOwn(glazes,plot.color)?glazes[plot.color]:glazes.blue
   // Adding a neighbour must not change the print on a roof or the island RNG.
-  const seed=k.island?.seed??0
-  let state=(seed|0)^Math.trunc(seed/4294967296)^Math.imul(0x9e3779b1,plot.slot.charCodeAt(0))
+  let state=venueSeed(k.island?.seed??0,plot)
   const rand=()=>{
     state=(state+0x6d2b79f5)|0
     let t=Math.imul(state^(state>>>15),1|state)

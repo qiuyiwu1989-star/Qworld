@@ -3,6 +3,7 @@ import {dayKey,statuses,names} from '../shared/catalog.js'
 
 let cached
 const plan=async c=>cached??=await c.request('plan')
+const trackFor=(data,id)=>id?.startsWith('Q')&&data.qworld||data
 const labels={pass:'试过可用',fix:'需要改进',later:'稍后复验'}
 const latest=(s,id)=>s.checkins?.find(r=>r.item===id)
 const stats=(s,items)=>items.reduce((r,t)=>{
@@ -20,6 +21,7 @@ const entries=[
  'settings','tasks','comparisons','shelfTool','tasks','relay','voyage','firstWeek'
 ]
 function destination(c,id){
+ if(id.startsWith('Q'))return c.open('atlas')
  const key=entries[Number(id)-1]||'help'
  const filter={'31':'书章','32':'演讲','33':'幻灯','35':'产品'}
  if(key==='camera'&&c.flat())return c.open('map')
@@ -33,54 +35,68 @@ function destination(c,id){
  if(id==='23')return c.open('compose',{title:'设计一节课，让学员提出自己的问题'})
  return c.open(key,filter[id]?{kind:filter[id]}:{})
 }
-function exportNotes(s,data){
- const list=['# 懿世界 · 我的试用记录','导出于 '+time(Date.now())+'。只列自己填写的试用意见。']
+function exportNotes(s,data,engine){
+ const list=['# '+(engine?'Qworld':'懿世界')+' · 我的试用记录','导出于 '+time(Date.now())+'。只列当前路线自己填写的试用意见。']
  for(const item of data.items){
   const marks=(s.checkins||[]).filter(x=>x.item===item.id)
   if(!marks.length)continue
   list.push('## '+item.id+'　'+item.name,'目标　'+item.goal)
   for(const record of marks)list.push('### '+time(record.at)+'　'+labels[record.mark],record.text)
  }
- download('懿世界-试用记录-'+dayKey()+'.md',list.join('\n\n'))
+ download((engine?'Qworld':'懿世界')+'-试用记录-'+dayKey()+'.md',list.join('\n\n'))
 }
 async function buildboard(c,a){
- const data=await plan(c),s=c.state()
+ const source=await plan(c),s=c.state()
+ const engine=!!(a.qworld&&source.qworld),data=engine?source.qworld:source
+ const switchTrack=qworld=>c.open('buildboard',{qworld},true)
  const counts=stats(s,data.items)
  const preview=wrap('')
  const open=id=>c.open('planStep',{id})
  const pick=key=>{a.tab=key;a.limit=10;c.repaint()}
  function paint(){
+  const query=a.q?.trim().toLowerCase()
+  const q=engine&&['qworld','世界生成引擎'].includes(query)?'':query
   const rows=data.items.filter(t=>{
    const mine=latest(s,t.id)
    return (!a.tab||a.tab==='open'&&t.state!=='已验证'||a.tab==='tried'&&mine||mine?.mark===a.tab)&&
-    (!a.phase||t.phase===Number(a.phase)-1)&&(!a.q||[t.id,t.area,t.priority,t.owner,t.name,t.goal,t.action,mine?.text].join(' ').toLowerCase().includes(a.q.trim().toLowerCase()))
+    (!a.phase||t.phase===Number(a.phase)-1)&&(!q||[t.id,t.area,t.priority,t.owner,t.name,t.goal,t.action,mine?.text].join(' ').toLowerCase().includes(q))
   })
   const limit=a.limit||10
   preview.replaceChildren(note('显示 '+Math.min(limit,rows.length)+' / '+rows.length+' 项'),
    ...rows.slice(0,limit).map(t=>line(t.id+' · '+t.name,[t.state,t.priority,t.owner,labels[latest(s,t.id)?.mark]].filter(Boolean).join('　'),()=>open(t.id))))
-  if(!rows.length)preview.append(p('暂时没有符合这些条件的项目。'),link('清除筛选',()=>c.open('buildboard',{},true)))
+  if(!rows.length){
+   const other=(engine?source:source.qworld)?.items.find(t=>t.id.toLowerCase()===q)
+   preview.append(p('这条路线暂时没有符合条件的任务。'),link('清除筛选',()=>switchTrack(engine)))
+   if(other)preview.append(line(other.id+' · '+other.name,'在另一条路线查看',()=>open(other.id)))
+   else if(!engine&&source.qworld&&['qworld','世界生成引擎'].includes(q))preview.append(link('查看 Qworld 路线',()=>switchTrack(true)))
+  }
   if(rows.length>limit)preview.append(btn('再看十项',()=>{a.limit=limit+10;paint()}))
  }
  paint()
  const valid=data.counts.find(([key])=>key==='已验证')[1]
- const first=counts.tried?data.items.find(t=>latest(s,t.id)?.mark==='fix')||data.items.find(t=>!latest(s,t.id)):data.items[5]
- c.render('建设手帐',row(tag('开发验证 '+valid+' / 64'),tag('我试过 '+counts.tried+' 项'),counts.fix>0&&tag('还要改 '+counts.fix+' 项','warm')),
- note('开发核验于 '+data.time+'。你的意见另存本机，不会改写验证状态。'),
- first&&line(counts.fix?'再看一次 · '+first.name:'可以从这里试 · '+first.name,first.entry,()=>open(first.id),'next','flag'),
- row(btn('首周体验',()=>c.open('firstWeek')),external('完整计划','/plan'),counts.tried&&link('导出试用记录',()=>exportNotes(s,data))),
+ const first=counts.tried?data.items.find(t=>latest(s,t.id)?.mark==='fix')||data.items.find(t=>!latest(s,t.id)):data.items[engine?0:5]
+ c.render('建设手帐',
+ source.qworld&&row(tab('懿世界 · '+source.items.length+' 项',!engine,()=>switchTrack(false)),tab('Qworld · '+source.qworld.items.length+' 项',engine,()=>switchTrack(true))),
+ engine&&title('世界生成引擎'),
+ row(tag('开发验证 '+valid+' / '+data.items.length),tag('我试过 '+counts.tried+' 项'),counts.fix>0&&tag('还要改 '+counts.fix+' 项','warm')),
+ note((engine?'计划更新于 ':'开发核验于 ')+data.time+'。你的意见另存本机，不会改写验证状态。'),
+ engine&&disclose('Qworld 怎样和懿世界一起建设？',p(data.overview),note(data.gates)),
+ first&&line((counts.fix?'再看一次':engine?'下一项':'可以从这里试')+' · '+first.name,first.entry,()=>open(first.id),'next','flag'),
+ row(engine?btn('我的群岛',()=>c.open('atlas')):btn('首周体验',()=>c.open('firstWeek')),external('完整计划',engine?'/plan#qworld':'/plan'),counts.tried&&link('导出试用记录',()=>exportNotes(s,data,engine))),
  input(a.q,'找任务、岗位、关键词或自己的意见',v=>{a.q=v;a.limit=10;paint()},0,100),
  field('按阶段查看',select([['','全部阶段'],...data.phases.map(([name],i)=>[String(i+1),name])],a.phase||'',v=>{a.phase=v;a.limit=10;paint()})),
  row(...[['','全部'],['open','开发未完成'],['tried','我试过'],['fix','需要改进'],['later','稍后复验']].map(([key,name])=>tab(name,(a.tab||'')===key,()=>pick(key)))),
  preview)
 }
 async function planStep(c,a){
- const data=await plan(c),s=c.state(),item=data.items.find(x=>x.id===a.id)
+ const source=await plan(c),data=trackFor(source,a.id),s=c.state(),item=data.items.find(x=>x.id===a.id)
  if(!item)return c.render('没有这项计划',btn('建设手帐',()=>c.first('buildboard')))
  const earlier=(s.checkins||[]).filter(r=>r.item===item.id)
  a.latest??=earlier[0]?.id||''
  const key=earlier[0]?.id||''
- const previous=item.requires.split('、').map(id=>data.items.find(t=>t.id===id)).filter(Boolean)
- const depends=data.items.filter(t=>t.requires.split('、').includes(item.id))
+ const all=source.items.concat(source.qworld?.items||[])
+ const previous=item.requires.split('、').map(id=>all.find(t=>t.id===id)).filter(Boolean)
+ const depends=all.filter(t=>t.requires.split('、').includes(item.id))
  const step=t=>line(t.id+' · '+t.name,t.state,()=>c.open('planStep',{id:t.id}))
  const add=async()=>{
   await c.post('checkin',{action:'add',latest:a.latest,item:item.id,text:a.text,mark:a.mark})
@@ -101,6 +117,7 @@ async function planStep(c,a){
  }
  const newest=earlier[0]
  c.render(item.id+' · '+item.name,row(tag(item.state),tag(item.priority),tag(item.owner+'负责')),note(phase+'　'+date),
+ data===source.qworld&&note(data.phases[item.phase][2]),
  title('怎么做'),p(item.action),title('达到什么目标'),p(item.goal),
  wrap('tinted',el('b','开发验收'),p(item.proof),note(item.entry),primary('去试用',()=>destination(c,item.id),'arrow')),
  (previous.length>0||depends.length>0)&&disclose('前置与后续工作',previous.length>0&&title('这项工作需要'),...previous.map(step),depends.length>0&&title('这些工作会用到它'),...depends.map(step)),
@@ -110,7 +127,7 @@ async function planStep(c,a){
  note('这里记录你亲自看到的结果。不会启动任务、改变程序或发出消息。'),
  field('我的判断',select([['','请选择'],...Object.entries(labels)],a.mark||'',v=>a.mark=v)),
  field('发生了什么',input(a.text,'在哪一步？原本希望看到什么？实际发生了什么？',v=>a.text=v,3,1400)),
- a.latest===key?row(primary('保存试用记录',add),link('查看所有任务',()=>c.open('buildboard'))):
+ a.latest===key?row(primary('保存试用记录',add),link('查看所有任务',()=>c.open('buildboard',{qworld:data===source.qworld}))):
  wrap('callout',note('另一个窗口刚刚改过记录。请保留输入，再核对下方的新记录。'),btn('保留输入并重读',()=>c.open('planStep',{id:a.id,text:a.text,mark:a.mark},true))),
  ...earlier.map(r=>wrap('break',el('b',labels[r.mark]+' · '+time(r.at)),r!==newest||r.mark!=='fix'?copy(r.text):null,r!==newest&&connected(r),link('删除这条',()=>remove(r.id)))))
 }
@@ -122,7 +139,7 @@ async function firstWeek(c){
  btn('看我的里程碑',()=>c.open('progress')))
 }
 async function improvement(c,a){
- const data=await plan(c),item=data.items.find(x=>x.id===a.id),record=latest(c.state(),a.id)
+ const data=trackFor(await plan(c),a.id),item=data.items.find(x=>x.id===a.id),record=latest(c.state(),a.id)
  if(!item||!record||record.id!==a.check||record.mark!=='fix'||record.job){
   return c.render('试用意见已更新',a.report&&copy(a.report),btn('核对最新记录',()=>c.open('planStep',{id:a.id},true)))
  }
@@ -141,7 +158,7 @@ async function improvement(c,a){
  const exportOne=()=>{
   if(!ready())return
   download('懿世界-改进单-'+item.id+'-'+dayKey()+'.md',
-    ['# '+heading,'方向　'+item.owner+'　·　'+item.priority,'计划核验于 '+data.time,brief(),'状态　等待复现、修正与本人复验'].join('\n\n'))
+    ['# '+heading,'方向　'+item.owner+'　·　'+item.priority,'计划快照 '+data.time,brief(),'状态　等待复现、修正与本人复验'].join('\n\n'))
  }
  const start=()=>{
   if(!ready())return

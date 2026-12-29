@@ -17,12 +17,15 @@ const binRoot=env.PLAYWRIGHT_BROWSERS_PATH||join(process.env.HOME||'',process.pl
 const candidates=globSync('chromium_headless_shell-*/**/chrome-headless-shell',{cwd:binRoot}).sort((a,b)=>b.localeCompare(a,'en',{numeric:true}))
 const chrome=env.CHROMIUM_PATH||(candidates.length?join(binRoot,candidates[0]):null)
 if(!chrome||!existsSync(chrome))throw Error('找不到 Chromium。按 README 安装浏览器或设置 CHROMIUM_PATH。')
+const inProcess=env.YIVERSE_TEST_GL==='in-process'
+if(inProcess)env.YIVERSE_TEST_CHROMIUM=resolve(chrome)
 if(!existsSync('local/library.json'))throw Error('先运行 npm run shelf 准备本机书架。')
 mkdirSync('local',{recursive:true})
 const id='verification'+(mode==='full'?'':'-'+mode)
 const output='local/'+id+'.json',log=openSync('local/'+id+'.log','w',0o600)
 const started=Date.now()
 const report={mode,started:new Date(started).toISOString(),node:process.version,platform:process.platform,results:[],complete:false}
+if(inProcess)report.chromiumGPU='in-process'
 function save(){
  const temp=output+'.'+process.pid+'.tmp'
  writeFileSync(temp,JSON.stringify(report,null,2)+'\n')
@@ -31,7 +34,7 @@ function save(){
 async function run(name,args,engine='chromium'){
  const start=Date.now()
  const childEnv={...env,BROWSER:engine}
- if(engine==='chromium')childEnv.CHROMIUM_PATH=chrome
+ if(engine==='chromium')childEnv.CHROMIUM_PATH=inProcess?resolve('scripts/chromium-test.sh'):chrome
  else delete childEnv.CHROMIUM_PATH
  console.log('开始 · '+name)
  writeSync(log,'\n### '+name+'\n')
@@ -44,7 +47,7 @@ async function run(name,args,engine='chromium'){
    child.once('error',fail)
    child.once('close',(code,signal)=>ok({name,seconds:Math.round((Date.now()-start)/100)/10,ok:code===0,code,signal}))
  })
- if(name==='本机测试'){
+ if(name==='本机测试'||name==='Qworld 独立引擎'){
   const stats=stripVTControlCharacters(tail)
   for(const key of ['tests','pass','fail','cancelled','skipped','todo']){
    const match=stats.match(new RegExp('\\b'+key+' (\\d+)\\b(?![\\s\\S]*\\b'+key+' \\d+\\b)'))
@@ -65,11 +68,14 @@ try{
  await run('构建',['scripts/build.mjs'])
  if(mode!=='smoke'){
   await run('同题复测',['src/eval/run.mjs','--check'])
+  await run('Qworld 独立引擎',['--test','--test-reporter=spec',...readdirSync('Qworld/test').filter(n=>n.endsWith('.test.js')).sort().map(n=>'Qworld/test/'+n)])
+  if(mode==='full')await run('Qworld 离线打包',['scripts/build-qworld.mjs'])
   await run('本机测试',['--test','--test-reporter=spec',...readdirSync('tests').filter(n=>n.endsWith('.test.mjs')).sort().map(n=>'tests/'+n)])
  }
  if(mode==='full')for(const suite of ['rooms','voyage','council','relay-ui','plaza-motion'])await run('chromium / '+suite,['tests/'+suite+'.mjs'])
  if(mode!=='unit'){
-  const suites=mode==='smoke'?['walk']:['walk','review-ui','comparison-ui','project-ui','crew-ui','follow-ui','shelf-ui','visit-ui','voice-ui','plan','plan-entry','island-journey','marks-browser','dictate-browser','conversation-ui','dialogue-scene','talk-world','archipelago-ui']
+  const suites=mode==='smoke'?['walk']:['walk','review-ui','comparison-ui','project-ui','crew-ui','follow-ui','shelf-ui','visit-ui','voice-ui','plan','plan-entry','island-journey','marks-browser','dictate-browser','conversation-ui','dialogue-scene','talk-world','archipelago-ui','qworld-voyage','qworld-ui']
+  if(mode==='full')suites.push('qworld-sample')
   for(const suite of suites)for(const engine of ['webkit','chromium'])await run(engine+' / '+suite,['tests/'+suite+'.mjs'],engine)
  }
  report.complete=true

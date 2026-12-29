@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url'
 import {tmpdir} from 'node:os'
 import {resolve,join} from 'node:path'
 import {serve} from '../server.mjs'
-import {backup,inspectBackup,validate} from '../src/runtime/store.js'
+import {backup,inspectBackup,validate,validPlanId} from '../src/runtime/store.js'
 const root=resolve('.')
 const data=JSON.parse(readFileSync('dist/plan-data.json'))
 const html=resolve('建设计划.html')
@@ -17,6 +17,18 @@ for(const t of data.items){
  for(const token of t.requires.split('、'))assert.ok(token==='—'||ids.has(token))
 }
 assert.equal(ids.size,64)
+const q=data.qworld
+assert.deepEqual(q.items.map(t=>t.id),['Q01','Q02','Q03','Q04','Q05','Q06','Q07'])
+assert.deepEqual(q.items,JSON.parse(readFileSync('src/plan/qworld.json')).items)
+const known=new Set([...ids,...q.items.map(t=>t.id)])
+for(const id of known)assert.ok(validPlanId(id),'试用入口缺少 '+id)
+for(const bad of ['00','65','Q00','Q08','Q1','q01','Q010','Q02 ',2,['Q01']])assert.equal(validPlanId(bad),false)
+for(const t of q.items){
+ for(const prop of [t.name,t.action,t.goal,t.entry,t.proof])assert.ok(planText.includes(prop))
+ for(const token of t.requires.split('、'))assert.ok(token==='—'||known.has(token))
+}
+for(const [state,n] of q.counts)assert.equal(n,q.items.filter(t=>t.state===state).length)
+assert.equal(q.counts.reduce((n,[,k])=>n+k,0),7)
 const engine=process.env.BROWSER==='webkit'?webkit:chromium
 const browser=await engine.launch(engine===webkit?{}:{executablePath:process.env.CHROMIUM_PATH})
 const folder=mkdtempSync(join(tmpdir(),'island-plan-'))
@@ -62,6 +74,55 @@ try{
    await p.setViewportSize({width:w,height:780})
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'建设计划页面溢出 '+w)
   }
+  // The parallel route works both from Finder and the loopback app. Check
+  // cold links, filters, old-plan dependencies and a mixed navigation stack.
+  await p.locator('#tracks a[href="#qworld"]').click()
+  await p.locator('#task-Q07').waitFor()
+  assert.equal(await rows.count(),7)
+  assert.equal(await p.locator('#week').isVisible(),false)
+  assert.equal(await p.locator('#route i').count(),7)
+  assert.equal(await p.locator('#needs a').count(),q.items.filter(t=>t.state!=='已验证').length)
+  for(const item of q.items){
+   const row=p.locator('#task-'+item.id)
+   for(const field of ['name','action','goal','proof','entry'])assert.ok((await row.innerText()).includes(item[field]))
+  }
+  for(const [i,[,n]] of q.counts.entries()){
+   await p.locator('#counts button').nth(i).click()
+   assert.equal(await rows.count(),n)
+  }
+  await p.locator('#route button').nth(2).click()
+  assert.equal(await rows.count(),q.items.filter(t=>t.phase===2).length)
+  await p.locator('#task-Q05 a[href="#task-Q03"]').click()
+  await p.locator('#task-Q03').waitFor()
+  await p.locator('#task-Q03 a[href="#task-07"]').click()
+  await p.locator('#task-07').waitFor()
+  assert.equal(await rows.count(),64)
+  await p.goBack()
+  await p.locator('#task-Q03').waitFor()
+  assert.equal(await rows.count(),7)
+  await p.goto(url+'#task-Q04')
+  await p.reload()
+  await p.locator('#task-Q04:focus').waitFor()
+  await p.locator('input').fill('Qworld')
+  assert.equal(await rows.count(),7)
+  await p.locator('input').fill('q04')
+  assert.equal(await rows.count(),1)
+  await p.locator('#clear').click()
+  for(const w of [320,390,768,1230]){
+   await p.setViewportSize({width:w,height:780})
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Qworld 计划页面溢出 '+w)
+   assert.ok(await p.locator('#task-Q04').evaluate(t=>{
+    t.scrollIntoView()
+    return t.querySelector('h3').getBoundingClientRect().top>=document.querySelector('nav').getBoundingClientRect().bottom
+   }),'筛选栏挡住了任务标题 '+w)
+  }
+  await p.locator('#tracks a[href="#original"]').click()
+  await p.locator('#task-64').waitFor()
+  assert.equal(await p.locator('#week').isVisible(),true)
+  await p.locator('input').fill('q03')
+  await p.locator('#tasks>a[href="#task-Q03"]').click()
+  await p.locator('#task-Q03:focus').waitFor()
+  assert.equal(await rows.count(),7)
  }
  await p.addInitScript(()=>{
   const original=HTMLCanvasElement.prototype.getContext
@@ -145,8 +206,60 @@ try{
  assert.equal(state().checkins[0].mark,'pass')
  await tap('改进委托 · 已采纳')
  await b.getByText('撤回采纳').waitFor()
+ // Trial notes and downloads stay with the selected route. Opening Qworld
+ // or following a timeline entry must not start any real work.
+ await p.reload();await p.locator('#flat').waitFor()
+ await open()
+ const pick=async()=>{
+  await tap('Qworld · 7 项')
+  await b.getByText('世界生成引擎',{exact:true}).waitFor()
+ }
+ await pick()
+ assert.equal(await b.getByText('我试过 0 项',{exact:true}).count(),1)
+ assert.equal(await b.locator('a[href="/plan#qworld"]').count(),1)
+ await b.locator('input').fill('Qworld')
+ await b.getByText('显示 7 / 7 项',{exact:true}).waitFor()
+ const item=q.items[3],heading=item.id+' · '+item.name
+ await tap(heading)
+ await b.locator('select').selectOption('fix')
+ await b.locator('textarea').fill('只在引擎路线导出')
+ await tap('保存试用记录')
+ await b.getByText('起草改进单').waitFor()
+ assert.equal(inspectBackup(backup(app.store.state)).checkins,3)
+ assert.throws(()=>app.engine.action('checkin',{action:'add',item:item.id,latest:'',mark:'pass',text:'重复'}),/新的试用记录/)
+ assert.throws(()=>app.engine.action('checkin',{action:'add',item:'Q08',latest:'',mark:'pass',text:'超出范围'}),/无效的计划编号/)
+ await tap('起草改进单')
+ await b.getByText('查看这条试用意见').waitFor()
+ assert.equal(await b.locator('textarea').first().inputValue(),'')
+ await p.locator('#back').click()
+ await tap('查看所有任务')
+ await b.getByText('我试过 1 项',{exact:true}).waitFor()
+ await tap('需要改进')
+ await b.getByText('显示 1 / 1 项').waitFor()
+ const engineNotes=p.waitForEvent('download')
+ await tap('导出试用记录')
+ const notes=readFileSync(await(await engineNotes).path(),'utf8')
+ assert.match(notes,/只在引擎路线导出/)
+ assert.ok(!notes.includes('原始试用意见和私人备注'))
+ await tap('懿世界 · 64 项')
+ await b.getByText('首周体验').waitFor()
+ const originalNotes=p.waitForEvent('download')
+ await tap('导出试用记录')
+ const old=readFileSync(await(await originalNotes).path(),'utf8')
+ assert.match(old,/原始试用意见和私人备注/)
+ assert.ok(!old.includes('只在引擎路线导出'))
+ await p.reload();await p.locator('#flat').waitFor()
+ await p.locator('#more').click();await tap('回顾与时间轴')
+ await tap('记录第 Q04 项试用结果')
+ await b.getByText('删除这条').waitFor()
+ assert.equal(await p.locator('#title').innerText(),heading)
+ await tap('删除这条')
+ await b.getByText('删除这条').waitFor({state:'detached'})
+ assert.equal(state().checkins.length,2)
+ assert.ok(state().checkins.every(r=>r.item==='23'))
+ assert.equal(state().jobs.length,1)
  assert.equal(state().usage.length,0)
  assert.deepEqual(errors,[])
  validate(state())
- console.log('通过 · 64 项网页与文档一致，首周、试用、冲突、刷新、导出与清除。单条脱敏、本机评审与本人复验分开。')
+ console.log('通过 · 懿世界 64 项与 Qworld 7 项，文档、深链、跨路线前置项、首周、试用、冲突、刷新、分开导出和清除。')
 }finally{app?.close();await browser.close();rmSync(folder,{recursive:true,force:true})}
