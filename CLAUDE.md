@@ -8,10 +8,11 @@
 - 本机对话、书架、独立执行端有各自的可用条件。没有真实组件时清楚标记缺口。
 
 ## 约定
-- 先读 [产品目标](PRODUCT.md)、[场景设计](DESIGN.md)、[运行与验收](README.md)。版本 0.4.0 的基线见 [造岛验收](docs/对话造岛验收.md)。
-- 现有 64 项的进度以 src/plan 和原始验收证据为准。建设计划两种格式由脚本生成。
-- [后续任务](TASKS.md)、[设计取舍](DECISIONS.md) 和 [书屋草案](specs/001-书屋续作.md) 记录下一步讨论。交互蓝图只是离线示例。
-- 场景入口在 src/interface，布局在 src/island，工作、身份和手帐在 src/runtime，项目与关系在 src/projects。界面和模型不能自行判定权限或验收。
+- 先读 [产品目标](PRODUCT.md)、[场景设计](DESIGN.md)、[运行与验收](README.md)。0.4.1 见 [Qworld 验收](docs/Qworld验收.md)，0.4.0 基线见 [造岛验收](docs/对话造岛验收.md)。
+- 原 64 项与 Qworld 的 Q01–Q07 分开记录。进度以 src/plan 和原始证据为准。建设计划两种格式由脚本生成。
+- [后续任务](TASKS.md)、[设计取舍](DECISIONS.md)、[书屋草案](specs/001-书屋续作.md) 和 [Qworld 规格](specs/002-Qworld.md) 记录前后依赖。交互蓝图只是离线示例。
+- 场景入口在 src/interface，意图和草图在 src/island，世界数据与布局在 [Qworld](Qworld/README.md)，三维适配在 src/voyage 和 src/guide，工作、身份和手帐在 src/runtime，项目与关系在 src/projects。界面和模型不能自行判定权限或验收。
+- Qworld 目录是引擎的维护入口。通过 npm run qworld 生成单文件与可解压使用的版本包。独立样岛不引入账号、个人工作、执行端或存储。每次改动都要验证主应用、旧手帐和独立包。
 
 ## 红线
 - 本机私人项目，独立于个人网站。演练用临时手帐。保护个人记录、凭据、原始备份和未提交改动。
