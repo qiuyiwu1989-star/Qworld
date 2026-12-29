@@ -81,6 +81,7 @@ npm run reproduce
 - **npm run qworld** 只从指定代码打包，在预览目录生成单页 Qworld.html 和含源码、测试、示例、三维适配器的 ZIP。独立模块可运行 `npm --prefix Qworld test` 和 `npm --prefix Qworld run example`。完整验收会自动打包并在两种离线浏览器中试用解压后的文件。
 - **npm run verify:qworld** 在临时手帐、279 条测试书目和本机千问下，实际验证书架建议、扩建、换区搬迁、重新打开和撤销。加 `-- --film` 会保留无声 WebM、步骤和截图。只对模型传递设计愿望，不传书目正文。
 - **npm run verify:qworld-edits** 用本机千问和内存样岛验证八句容易改错位置的口语。覆盖重名、保护邻居、原地新建、跨区双重移动和不支持的楼层。每轮检查原图未变，不确认建设。
+- **node scripts/check-qworld-capacity.mjs** 离线遍历九个地块的 512 种占用情况，核对混合选址、移位、互换、未涉及片区和满容量下的地图投影。只使用合成图纸。
 - **npm run smoke** 在两个浏览器跑基础流程，使用临时目录、合成账号和模拟模型。
 - **npm run verify** 串行跑完整本机测试与浏览器场景。结果在 local/verification.json 和 local/verification.log。需要外部浏览器时可指定 CHROMIUM_PATH 和 PLAYWRIGHT_BROWSERS_PATH。WebKit 和 Chromium 的软件渲染耗时不同，同时运行高负载三维任务可能影响时限。
 - 在 Mac 上，若独立的 Chromium 测试进程连空白页都无法初始化 WebGL，可用 `YIVERSE_TEST_GL=in-process npm run verify`。仅对测试用浏览器启用同进程渲染，保留三维断言与全部测试。运行配置会留在验收报告里。
