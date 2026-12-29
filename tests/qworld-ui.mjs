@@ -152,11 +152,16 @@ async function run(width,height,flat=false){
   // Measure the first rendered frame separately from normal interactions.
   // A cold software WebGL context uses the same budget as marks-browser.
   const started=Date.now()
-  await el('start').waitFor({state:'hidden',timeout:client==='chromium'?60000:22000})
-  console.log(label,'页面加载完毕至可操作',Date.now()-started,'ms')
+  const timeout=client==='chromium'?60000:22000
+  await el('start').waitFor({state:'hidden',timeout})
   await el('talk').waitFor()
   assert.equal(await el('flat').isVisible(),flat,label+' 显示模式')
   assert.equal(page.url(),app.origin+'/')
+  // The loading cover disappears on the first draw submission. On software
+  // GL the shader compiler may still be busy. Require further actual draws
+  // before the first tap, without relaxing the ordinary 12s click deadline.
+  if(!flat)await page.waitForFunction(()=>window.qFrames>=4,null,{timeout})
+  console.log(label,'页面加载完毕至可操作',Date.now()-started,'ms')
  }
  const expected=(record,area)=>Object.keys(local).map(k=>record.plots.find(p=>p.slot===slot(area,k))).filter(Boolean)
  async function view(record,area,trial=false,key=''){
