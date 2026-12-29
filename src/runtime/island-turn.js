@@ -48,7 +48,7 @@ export function createIslandTurns({store,update,save}){
   if(halted)keys.delete(token)
   else turn.expires=ended+keepWindow
  }
- function keepIsland(token,draft){
+ function keepIsland(token,draft,continuity){
   prune()
   const turn=keys.get(token)
   must(turn&&turn.expires!==undefined,'本轮尚未完成、已收稿或凭据已失效。',409)
@@ -56,7 +56,7 @@ export function createIslandTurns({store,update,save}){
    enabled(s)
    const row=s.islandUsage.find(r=>r.id===turn.id)
    must(row&&row.ended!==undefined&&!row.stopped&&!row.job&&row.usage.length,'这份原稿已收下或已失效。',409)
-   row.job=save(s,draft)
+   row.job=save(s,draft,continuity)
    return row.job
   })
   keys.delete(token)

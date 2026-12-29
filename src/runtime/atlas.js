@@ -1,6 +1,7 @@
 import {isDeepStrictEqual} from 'node:util'
 import {roster} from '../shared/catalog.js'
 import {checkIsland,checkIslands} from '../../Qworld/schema.js'
+import {pruneContinuity} from '../projects/continuity.js'
 
 export const emptyAtlas=()=>({version:0,islands:[],undo:null})
 const exact=(v,keys)=>v!==null&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype&&
@@ -74,6 +75,7 @@ export function editAtlas(s,b,undo,must){
   removed=atlas.undo.before===null
   atlas.islands=previousIslands(atlas,must)
   atlas.undo=null
+  pruneContinuity(s,must,false)
  }else{
   must(typeof b.remove==='boolean','请明确本次建造操作')
   checkIsland(b.island,must,hostIds)
@@ -89,6 +91,9 @@ export function editAtlas(s,b,undo,must){
    checkLineage(before,after,must)
    must(!sameBuild(before,after),'岛屿没有变化，无需重复建造',409)
   }
+  // Drop only the expired undo's links. A just-removed venue is still in
+  // this snapshot and can recover its project with this construction's undo.
+  pruneContinuity(s,must,false)
   islands.splice(index,before?1:0,...(after?[after]:[]))
   checkIslands(islands,must,hostIds)
   atlas.undo={id,index,before,label:label(before,after)}

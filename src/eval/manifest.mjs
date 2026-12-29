@@ -6,5 +6,5 @@ export const baselineFiles=Object.freeze([
 ])
 export const files=Object.freeze([
  ...baselineFiles,'src/runtime/island-turn.js','src/runtime/atlas.js','src/shared/atlas.js',
- 'Qworld/schema.js','Qworld/regions.js'
+ 'Qworld/schema.js','Qworld/regions.js','src/shared/continuity.js','src/projects/continuity.js'
 ])

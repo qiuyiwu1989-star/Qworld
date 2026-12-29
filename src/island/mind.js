@@ -174,10 +174,11 @@ export function makeIsland({engine,library,infer,available}){
   return {id,...snapshot,expires,turns:[],usage:[],trace:[],hint:'只带上这座岛的布局。说一句改动，先看预览。',basis:'选中的地方',canKeep:false}
  }
  function keep(body){
-  must(plain(body)&&Object.keys(body).length===1,'只能收下原稿')
+  must(plain(body)&&Object.hasOwn(body,'id')&&Object.keys(body).every(k=>k==='id'||k==='continuity')&&
+   (!Object.hasOwn(body,'continuity')||plain(body.continuity)),'只能收下原稿和明确选择的项目书签')
   const frame=getFrame(body.id)
   must(frame.draft,'没有可收下的原稿，或这一稿已经收过了。',409)
-  const kept=engine.keepIsland(frame.token,frame.draft)
+  const kept=engine.keepIsland(frame.token,frame.draft,body.continuity)
   frame.brief.kept={id:kept.id,n:1,actors:frame.speakers}
   delete frame.draft
   return kept

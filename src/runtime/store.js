@@ -4,6 +4,7 @@ import {chmodSync,mkdirSync} from 'node:fs'
 import {dirname} from 'node:path'
 import {active,latest,dayKey,roster,skill,unique,statuses,issueLabels,suggestions,pairedText,textProviders} from '../shared/catalog.js'
 import {checkAtlas,restoreAtlas} from './atlas.js'
+import {checkContinuity,pruneContinuity,restoreContinuity} from '../projects/continuity.js'
 
 export const now=()=>Date.now()
 export class InputError extends Error {
@@ -213,6 +214,7 @@ export function validate(s){
    must(ids(p.tasks,1000).length===p.tasks.length&&p.tasks.every(id=>allowed.has(id)),'项目中存在未找到的委托')
   }
  }
+ checkContinuity(s,must)
  for(const a of rows(s.events))must(validTime(a.at)&&['actor','ref','kind','label'].every(k=>typeof a[k]==='string'))
  for(const a of rows(s.memories)){
   member(a.scope,['resident','personal','project','team','folder'])
@@ -279,7 +281,8 @@ export function backup(s){
 export function inspectBackup(b){
  must(plain(b)&&b.format==='YiVerse-local-1'&&plain(b.state)&&hash(b.state)===b.digest,'存档格式或完整性校验失败')
  const s=validate(b.state)
- return {digest:b.digest,jobs:s.jobs.length,memories:s.memories.length,events:s.events.length,updated:s.updated,projects:s.projects?.length||0,checkins:s.checkins?.length||0,todos:s.todos?.filter(x=>!x.done).length||0,islands:s.atlas?.islands.length??0}
+ return {digest:b.digest,jobs:s.jobs.length,memories:s.memories.length,events:s.events.length,updated:s.updated,projects:s.projects?.length||0,checkins:s.checkins?.length||0,todos:s.todos?.filter(x=>!x.done).length||0,islands:s.atlas?.islands.length??0,
+  bookmarks:s.continuity?.bookmarks.length??0,venueLinks:s.continuity?.links.length??0}
 }
 function interrupt(s){
  for(const row of s.islandUsage)if(row.ended===undefined){row.stopped=true;row.ended=now()}
@@ -328,6 +331,7 @@ export function openStore(path){
   inspectBackup(b)
   const next=structuredClone(b.state)
   restoreAtlas(next,state,must)
+  restoreContinuity(next,state,must)
   next.islandUsage=structuredClone(state.islandUsage)
   next.settings.islandLimit=state.settings.islandLimit
   interrupt(next)
@@ -399,6 +403,7 @@ export function projectEdit(s,b){
   s.projects=s.projects.filter(x=>x.id!==id)
  }
  item.updated=Math.max(now(),(item.updated||0)+1)
+ if(action==='detach'||action==='remove')pruneContinuity(s,must)
  const label={create:'新建项目夹',edit:'调整项目分工',archive:'归档项目',reopen:'恢复项目',attach:'收录一份委托',detach:'移出一份委托',remove:'移除项目夹'}[action]
  record(s,'project',label,id)
  return {id}

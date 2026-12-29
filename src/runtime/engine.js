@@ -5,6 +5,7 @@ import {collect,runSkill,taskPrompt,reviewDelivery,localStep,skillTitle} from '.
 import {complete,TextServiceError} from '../bridge/text.js'
 import {createIslandTurns} from './island-turn.js'
 import {editAtlas,emptyAtlas} from './atlas.js'
+import {editContinuity} from '../projects/continuity.js'
 const jobBy=(s,id)=>{let j=s.jobs.find(item=>item.id===id);must(j,'没有这份委托',404);return j}
 const getRole=(s,id)=>{const r=role(id,s.guests);must(r&&r.status!=='retired','未找到该角色，或该成员已暂停');return r}
 const noActive=s=>must(!s.jobs.some(j=>active(j.status)),'先取消或等待当前工作结束',409)
@@ -194,8 +195,15 @@ export function createEngine({store,library,model=complete,providers=[],benchmar
  let working=false,controller=null,current='',disposed=false,queueFault=''
  const ctx=new Map(),previewKeys=new Map()
  const update=(fn,revision)=>{const v=store.edit(fn,revision);notify(store.state.revision);return v}
- const island=createIslandTurns({store,update,save:(s,draft)=>saveIslandDraft(s,draft,library)})
- const getState=()=>({...store.state,atlas:store.state.atlas?structuredClone(store.state.atlas):emptyAtlas(),hasRollback:store.hasRollback,providers,calls:store.calls,islandCalls:store.islandCalls,queueFault})
+ const continuityTools={must,now,projectEdit,record}
+ const island=createIslandTurns({store,update,save:(s,draft,continuity)=>{
+  const id=saveIslandDraft(s,draft,library)
+  if(continuity!==undefined)editContinuity(s,continuity,continuityTools,id)
+  return id
+ }})
+ const getState=()=>({...store.state,atlas:store.state.atlas?structuredClone(store.state.atlas):emptyAtlas(),
+  ...(store.state.continuity?{continuity:structuredClone(store.state.continuity)}:{}),
+  hasRollback:store.hasRollback,providers,calls:store.calls,islandCalls:store.islandCalls,queueFault})
  function build(b,undo){
   must(!disposed,'服务已停止',409)
   return update(s=>{
@@ -519,6 +527,9 @@ export function createEngine({store,library,model=complete,providers=[],benchmar
     return {id:entry.id}
    })
    case 'project':return update(s=>projectEdit(s,b))
+   case 'continuity':
+    must(!disposed,'服务已停止',409)
+    return update(s=>editContinuity(s,b,continuityTools))
    case 'todo':return update(s=>todoEdit(s,b))
    case 'importance':return update(s=>{
     const j=jobBy(s,b.id);checkRevision(j,b)
