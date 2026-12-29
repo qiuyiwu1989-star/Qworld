@@ -1,0 +1,249 @@
+{
+  "version": "0.5.0",
+  "engine": "0.1.1",
+  "source": "bd4bc2bb659f37710992fd44ca33c0a31209ecfa",
+  "verificationScripts": "2347304df78a24bef7c5711d2024dfb15dd2241e",
+  "plan": {
+    "original": {
+      "total": 64,
+      "verified": 61
+    },
+    "qworld": {
+      "total": 7,
+      "verified": 7
+    },
+    "experience": [
+      "P0",
+      "P1",
+      "P2",
+      "P3",
+      "P4",
+      "P5",
+      "P6",
+      "P7"
+    ],
+    "pending": [
+      {
+        "id": "15",
+        "state": "待接入"
+      },
+      {
+        "id": "56",
+        "state": "部分可用"
+      },
+      {
+        "id": "64",
+        "state": "部分可用"
+      }
+    ]
+  },
+  "full": {
+    "started": "2026-12-29T20:58:48.686Z",
+    "finished": "2026-12-29T21:17:39.671Z",
+    "seconds": 1131,
+    "groups": 56,
+    "passed": 56,
+    "node": "v24.16.0",
+    "platform": "darwin",
+    "chromiumGPU": "in-process",
+    "checks": [
+      {
+        "name": "Qworld 独立引擎",
+        "tests": 15,
+        "pass": 15,
+        "skipped": 0
+      },
+      {
+        "name": "本机测试",
+        "tests": 490,
+        "pass": 490,
+        "skipped": 0
+      }
+    ],
+    "browserSuites": {
+      "webkit": [
+        "walk",
+        "review-ui",
+        "comparison-ui",
+        "project-ui",
+        "crew-ui",
+        "follow-ui",
+        "shelf-ui",
+        "visit-ui",
+        "voice-ui",
+        "plan",
+        "plan-entry",
+        "island-journey",
+        "marks-browser",
+        "dictate-browser",
+        "conversation-ui",
+        "dialogue-scene",
+        "talk-world",
+        "archipelago-ui",
+        "qworld-voyage",
+        "qworld-ui",
+        "qworld-sample",
+        "sea-chart-ui",
+        "life-ui"
+      ],
+      "chromium": [
+        "rooms",
+        "voyage",
+        "council",
+        "relay-ui",
+        "plaza-motion",
+        "walk",
+        "review-ui",
+        "comparison-ui",
+        "project-ui",
+        "crew-ui",
+        "follow-ui",
+        "shelf-ui",
+        "visit-ui",
+        "voice-ui",
+        "plan",
+        "plan-entry",
+        "island-journey",
+        "marks-browser",
+        "dictate-browser",
+        "conversation-ui",
+        "dialogue-scene",
+        "talk-world",
+        "archipelago-ui",
+        "qworld-voyage",
+        "qworld-ui",
+        "qworld-sample",
+        "sea-chart-ui",
+        "life-ui"
+      ]
+    },
+    "resizes": {
+      "webkit": {
+        "count": 6,
+        "missed": 0
+      },
+      "chromium": {
+        "count": 6,
+        "missed": 0
+      }
+    }
+  },
+  "sameQuestions": {
+    "total": 24,
+    "comparable": 23,
+    "baselinePassed": 18,
+    "currentPassed": 23,
+    "improved": 5,
+    "regressed": 0,
+    "stable": 18,
+    "failed": 0,
+    "notComparable": 1,
+    "currentOnlyPassed": 1
+  },
+  "capacity": {
+    "members": 10000,
+    "indexMs": 48.7,
+    "jobs": 9994,
+    "lookupMs": 19.2,
+    "projects": 1000,
+    "projectLookupMs": 16.6,
+    "startedExecutors": 0,
+    "synthetic": true
+  },
+  "registration": {
+    "temporary": true,
+    "stubOnly": true,
+    "total": 100,
+    "active": 20,
+    "trial": 78,
+    "retired": 2,
+    "overLimitRejected": true,
+    "visibleIncludingResidents": 26,
+    "pages": [
+      12,
+      12,
+      2
+    ],
+    "reopened": true,
+    "party": 6,
+    "rejectedTeamSize": 7
+  },
+  "local": {
+    "plaza": {
+      "verified": true,
+      "calls": 3,
+      "assignments": 1,
+      "roles": 2,
+      "channels": 1,
+      "trials": 1,
+      "dialogues": 0,
+      "drafts": 1
+    },
+    "desk": {
+      "verified": true,
+      "calls": 3,
+      "assignments": 1,
+      "dialogues": 1,
+      "drafts": 2
+    },
+    "providers": [
+      "本机千问"
+    ],
+    "voice": {
+      "syntheticClips": 5,
+      "usedMicrophone": false,
+      "ambiguousNamesStopped": true
+    }
+  },
+  "gallery": {
+    "stations": 28,
+    "linkedMovies": 2,
+    "browsers": [
+      "webkit",
+      "chromium"
+    ],
+    "widths": [
+      320,
+      390,
+      820,
+      1280
+    ]
+  },
+  "upgrade": {
+    "from": "0.4.1",
+    "temporaryJournal": true,
+    "restart": true,
+    "restore": true,
+    "rollback": true,
+    "isolatedColdBuild": true,
+    "reproducibleFiles": 22
+  },
+  "release": [
+    {
+      "file": "Qworld.html",
+      "size": 733231,
+      "sha256": "5a3b3952e64f26b00082805d91a2cb5558acf862e38b86d1c0f1619055f921a7"
+    },
+    {
+      "file": "Qworld-0.1.1.zip",
+      "size": 439292,
+      "sha256": "bf1a7dde14e940833d7fa6f54bcc62304e5e88c3b1729260939b82d7048b5504"
+    },
+    {
+      "file": "上岛图鉴.html",
+      "size": 13727,
+      "sha256": "94e920d33e063d903362d47bd5149f0dd42e6c6b88343282b6ccda392eb0422b"
+    },
+    {
+      "file": "Qworld-在广场当面交代.mp4",
+      "size": 20361513,
+      "sha256": "0d85146f5259f85157f02a0fd8595384e203475ed9aecca8f9468aa3d613d15f"
+    },
+    {
+      "file": "Qworld-从风铃岛到潮汐书屋.mp4",
+      "size": 15757878,
+      "sha256": "f7d802319aca06abb9b59d2e2efc696fcbd5d0e68a42358501369883c78e96eb"
+    }
+  ],
+  "scope": "隔离手帐、合成项目。本机千问按岗位依次工作。浏览器模拟手机宽度。名单测试未启动执行端。真实外部身份、本人真题和长期使用另验。"
+}
