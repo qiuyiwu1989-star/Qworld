@@ -1,0 +1,275 @@
+{
+  "version": "0.4.1",
+  "engine": "0.1.0",
+  "source": "d1983abb51d99a289fd120006f50d760d3b695d1",
+  "verificationScripts": "0b86039e78207f0e7ecddf78aa26214e98cb9f2b",
+  "plan": {
+    "original": {
+      "total": 64,
+      "verified": 61
+    },
+    "qworld": {
+      "total": 7,
+      "verified": 7
+    }
+  },
+  "full": {
+    "started": "2026-12-29T14:54:25.247Z",
+    "finished": "2026-12-29T15:30:16.090Z",
+    "seconds": 2150.8,
+    "groups": 52,
+    "passed": 52,
+    "node": "v24.16.0",
+    "platform": "darwin",
+    "chromiumGPU": "in-process",
+    "checks": [
+      {
+        "name": "Qworld 独立引擎",
+        "tests": 15,
+        "pass": 15,
+        "skipped": 0
+      },
+      {
+        "name": "本机测试",
+        "tests": 444,
+        "pass": 444,
+        "skipped": 0
+      }
+    ],
+    "browserSuites": {
+      "webkit": [
+        "walk",
+        "review-ui",
+        "comparison-ui",
+        "project-ui",
+        "crew-ui",
+        "follow-ui",
+        "shelf-ui",
+        "visit-ui",
+        "voice-ui",
+        "plan",
+        "plan-entry",
+        "island-journey",
+        "marks-browser",
+        "dictate-browser",
+        "conversation-ui",
+        "dialogue-scene",
+        "talk-world",
+        "archipelago-ui",
+        "qworld-voyage",
+        "qworld-ui",
+        "qworld-sample"
+      ],
+      "chromium": [
+        "rooms",
+        "voyage",
+        "council",
+        "relay-ui",
+        "plaza-motion",
+        "walk",
+        "review-ui",
+        "comparison-ui",
+        "project-ui",
+        "crew-ui",
+        "follow-ui",
+        "shelf-ui",
+        "visit-ui",
+        "voice-ui",
+        "plan",
+        "plan-entry",
+        "island-journey",
+        "marks-browser",
+        "dictate-browser",
+        "conversation-ui",
+        "dialogue-scene",
+        "talk-world",
+        "archipelago-ui",
+        "qworld-voyage",
+        "qworld-ui",
+        "qworld-sample"
+      ]
+    },
+    "starts": [
+      "webkit 3D 320×568 页面加载完毕至可操作 953 ms",
+      "webkit 3D 320×568 页面加载完毕至可操作 546 ms",
+      "webkit 3D 1180×760 页面加载完毕至可操作 752 ms",
+      "webkit 3D 1180×760 页面加载完毕至可操作 853 ms",
+      "webkit 平面 320×568 页面加载完毕至可操作 62 ms",
+      "webkit 平面 320×568 页面加载完毕至可操作 58 ms",
+      "chromium 3D 320×568 页面加载完毕至可操作 27013 ms",
+      "chromium 3D 320×568 页面加载完毕至可操作 5104 ms",
+      "chromium 3D 1180×760 页面加载完毕至可操作 4306 ms",
+      "chromium 3D 1180×760 页面加载完毕至可操作 4254 ms",
+      "chromium 平面 320×568 页面加载完毕至可操作 41 ms",
+      "chromium 平面 320×568 页面加载完毕至可操作 15 ms",
+      "webkit 独立页首次打开 913 ms",
+      "chromium 独立页首次打开 9906 ms"
+    ]
+  },
+  "capacity": {
+    "patterns": 512,
+    "batches": 10240,
+    "swapChecks": 9216,
+    "emptyChecks": 9216,
+    "unchanged": 23040,
+    "located": 108
+  },
+  "drawResources": {
+    "webkit": {
+      "active": {
+        "main": {
+          "geometries": 49,
+          "textures": 8,
+          "programs": 13
+        },
+        "north": {
+          "geometries": 51,
+          "textures": 8,
+          "programs": 13
+        },
+        "east": {
+          "geometries": 52,
+          "textures": 8,
+          "programs": 13
+        }
+      },
+      "released": {
+        "geometries": 1,
+        "textures": 1,
+        "programs": 2
+      }
+    },
+    "chromium": {
+      "active": {
+        "main": {
+          "geometries": 49,
+          "textures": 8,
+          "programs": 13
+        },
+        "north": {
+          "geometries": 51,
+          "textures": 8,
+          "programs": 13
+        },
+        "east": {
+          "geometries": 52,
+          "textures": 8,
+          "programs": 13
+        }
+      },
+      "released": {
+        "geometries": 1,
+        "textures": 1,
+        "programs": 2
+      }
+    }
+  },
+  "offlineModel": {
+    "suite": [
+      {
+        "name": "phrases",
+        "total": 40,
+        "model": 34,
+        "combined": 40
+      },
+      {
+        "name": "field",
+        "total": 24,
+        "model": 17,
+        "combined": 24
+      },
+      {
+        "name": "office",
+        "total": 12,
+        "model": 10,
+        "combined": 12
+      }
+    ],
+    "continuedTurns": 12,
+    "wishes": 8,
+    "spokenWorld": {
+      "turns": 3,
+      "source": "Tingting",
+      "microphone": false
+    },
+    "checks": {
+      "world": true,
+      "wishes": true,
+      "voice-world": true,
+      "ai": true
+    },
+    "finalSession": {
+      "verified": true,
+      "turns": 5,
+      "modelCalls": 10,
+      "syntheticItems": 279
+    },
+    "qworldEdits": [
+      {
+        "name": "同名招牌",
+        "modelCalls": 2,
+        "proposal": true
+      },
+      {
+        "name": "保留邻居",
+        "modelCalls": 1,
+        "proposal": false
+      },
+      {
+        "name": "原址新建",
+        "modelCalls": 3,
+        "proposal": true
+      },
+      {
+        "name": "含糊的两次移动",
+        "modelCalls": 1,
+        "proposal": false
+      },
+      {
+        "name": "明确的两次移动",
+        "modelCalls": 3,
+        "proposal": true
+      },
+      {
+        "name": "区内删除预览",
+        "modelCalls": 1,
+        "proposal": true
+      },
+      {
+        "name": "不支持的楼层",
+        "modelCalls": 1,
+        "proposal": false
+      },
+      {
+        "name": "保护邻居时移到空位",
+        "modelCalls": 2,
+        "proposal": true
+      }
+    ]
+  },
+  "sameQuestions": {
+    "total": 24,
+    "comparable": 23,
+    "baselinePassed": 18,
+    "currentPassed": 23,
+    "improved": 5,
+    "regressed": 0,
+    "stable": 18,
+    "failed": 0,
+    "notComparable": 1,
+    "currentOnlyPassed": 1
+  },
+  "release": [
+    {
+      "file": "Qworld.html",
+      "size": 733096,
+      "sha256": "3431a63bf316bb5c643155a512b72b2a69d5c63ba35820b2ecada847933c708c"
+    },
+    {
+      "file": "Qworld-0.1.0.zip",
+      "size": 438975,
+      "sha256": "3cf44195171a0f926023f9c490a2eacb0575443e2cc83e944cfdd4e6c18b5af1"
+    }
+  ],
+  "scope": "本机隔离验证，使用合成书目和临时手帐。手机采用浏览器视口模拟。实际独立端、本人真题和长期使用另计。"
+}
