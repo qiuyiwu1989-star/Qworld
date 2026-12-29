@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>上岛图鉴 · 懿世界</title>
+<title>上岛图鉴 · Qworld 懿世界</title>
 <style>
 *{box-sizing:border-box}body{color:#133e3c;background:#f8f5e8;font:16px/1.7 -apple-system,"PingFang SC","Noto Sans CJK SC",sans-serif;margin:0}
 main{max-width:1550px;margin:auto;padding:0 clamp(18px,5vw,80px)}
@@ -38,28 +38,35 @@ header{padding:16px 0}.brand img{width:34px}.brand span{padding-left:9px;font-si
 #path,.turn{margin-top:13px}#desc{line-height:1.72}.turn button{width:40px;height:40px}figure{border-radius:16px}
 header a{font-size:13px}footer{display:block}footer p{margin:12px 0}}
 @media(max-width:365px){.brand span{display:none}h1{font-size:28px}}
+#watch{display:inline-flex;align-items:center;gap:8px;background:#15594a;color:#fffaf0;padding:7px 15px;border-radius:20px;font-size:14px;text-decoration:none}
+#watch[hidden]{display:none}
+#watch:hover{background:#0d483a}
 </style></head>
 <body><main>
-<header><div class="brand"><img src="岛屿.svg" alt=""><b>懿世界</b><span>上岛图鉴</span></div>
+<header><div class="brand"><img src="岛屿.svg" alt=""><b>懿世界</b><span>Qworld · 上岛图鉴</span></div>
 <a href="../建设计划.html">建设计划　↗</a></header>
 <section class="feature">
 <figure><img id="view" src="风铃岛.png" alt="风铃岛"></figure>
-<div><section aria-live="polite"><div id="num"></div><h1></h1><p id="desc"></p><p id="path"></p></section>
+<div><section aria-live="polite"><div id="num"></div><h1></h1><p id="desc"></p><p id="path"></p><a id="watch" hidden>▶ 看这段实录</a></section>
 <div class="turn"><a id="read" href="../建设计划.html">查看这项计划</a>
 <span><button aria-label="上一站" id="prev">←</button><button aria-label="下一站" id="next">→</button></span></div></div>
 </section>
 <nav aria-label="选择一站"></nav>
 <footer><p><!-- ATLAS --><a href="跟伙伴做一件事.mp4">▶ 看 55 秒协作</a>　也可以在访达打开「文稿 → 懿世界」，双击「懿世界.app」亲自上岛。点小图或按方向键翻页。</p>
-<p><b>关于画面　</b>造岛与共读使用本机千问，课堂开场还引用了公开书架。图鉴使用隔离手帐，包含模拟岗位与任务，未使用个人工作记录。</p></footer>
+<p><b>关于画面　</b>广场与书屋的演示使用隔离手帐和样例岗位。实录用本机千问作答，交接处放慢播放。图鉴也保留早期版本画面，未使用个人工作记录。</p></footer>
 </main>
 <script>
 const places=/* PLACES */[],q=s=>document.querySelector(s),nav=q('nav'),pad=n=>String(n).padStart(2,'0')
 let current=0
 function show(i){
  current=(i+places.length)%places.length
- const [name,headline,copy,route,number]=places[current]
- q('#view').src=name+'.png';q('#view').alt=name+' · 岛上实景'
- q('#num').textContent=pad(current+1)+' / '+places.length+'　 ·　'+name
+ const [name,headline,copy,route,number,film]=places[current]
+ const caption=name.replace(/^Qworld-/,'')
+ q('#view').src=name+'.png';q('#view').alt=caption+' · 岛上实景'
+ q('#num').textContent=pad(current+1)+' / '+places.length+'　 ·　'+caption
+ q('#watch').hidden=!film
+ if(film)q('#watch').href=film
+ else q('#watch').removeAttribute('href')
  q('h1').textContent=headline;q('#desc').textContent=copy;q('#path').textContent=route
  q('#read').href='../建设计划.html#task-'+number
  q('#read').textContent='查看计划第 '+number+' 项　↗'
@@ -70,7 +77,7 @@ function show(i){
 for(const [i,[name]] of places.entries()){
  const b=document.createElement('button'),img=document.createElement('img')
  b.onclick=()=>show(i)
- img.src=name+'.png';img.alt='';b.append(img,name);nav.append(b)
+ img.src=name+'.png';img.alt='';b.append(img,name.replace(/^Qworld-/,''));nav.append(b)
 }
 q('#prev').onclick=()=>show(current-1);q('#next').onclick=()=>show(current+1)
 document.addEventListener('keydown',e=>{
