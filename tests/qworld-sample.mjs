@@ -23,6 +23,8 @@ try{
   execFileSync('unzip',['-q','预览/Qworld-'+version+'.zip','-d',folder])
   const file=join(root,'Qworld.html')
   assert.ok(readFileSync(file).equals(readFileSync('预览/Qworld.html')))
+  assert.match(readFileSync(file,'utf8'),/<b>离线试建<\/b>/)
+  assert.ok(readFileSync(file,'utf8').includes('懿世界.app'))
   const tests=execFileSync(process.execPath,['--test','--test-reporter=spec','test/blueprint.test.js','test/terrain.test.js','test/sample.test.js'],{cwd:root,encoding:'utf8'})
   assert.match(tests,/fail 0\b/)
   assert.match(execFileSync(process.execPath,['example.js'],{cwd:root,encoding:'utf8'}),/北岸 听风画室/)

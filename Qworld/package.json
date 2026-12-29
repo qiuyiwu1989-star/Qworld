@@ -1,7 +1,7 @@
 {
   "name": "qworld",
-  "version": "0.1.0",
-  "description": "Qworld · 分区世界生成引擎",
+  "version": "0.1.1",
+  "description": "懿世界 Qworld · 造岛引擎与离线试建",
   "private": true,
   "type": "module",
   "exports": {

@@ -231,7 +231,7 @@ $('open').onchange=async e=>{
     notice('无法打开，请使用本工坊导出的单岛 JSON 图纸')
   }
 }
-$('files').onclick=()=>choose('Qworld 造岛工坊','这是独立的离线样岛。改动只留在当前页面，离开前可保存图纸。要和伙伴对话造岛，请打开懿世界。',[
+$('files').onclick=()=>choose('懿世界 · 离线试建','这里可以练习造岛，离开前请保存图纸。要找伙伴和以前的工作，请在原电脑的「文稿 → 懿世界」里双击「懿世界.app」。Qworld 是同一个世界的英文名。',[
   ['保存图纸',save],['打开图纸',()=>$('open').click()],
   [planView?'看三维实景':'看平面图',()=>{planView=!planView;render()},{disabled:!viewer,hint:viewer?'':'当前设备使用平面图'}],
   ['重绘海岸',()=>{
