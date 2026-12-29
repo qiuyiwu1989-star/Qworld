@@ -99,8 +99,13 @@ export function activityIndex(s){
 // Match only a complete, read-only request. No arbitrary fragment of a
 // creative brief can trigger a write, open a job or choose a recipient.
 export function islandQuestion(input,index,near=''){
- const message=normalize(input).replace(/^(?:(?:请|帮我|带我|我想|给我|麻烦|能不能|可以|看看|看一下|查一下|告诉我|问问|查查|一下|那|说说|现在|今天|岛上|最近))+/u,'').replace(/(?:吗|呀|呢|啊|吧|啦)+$/u,'')
+ const message=normalize(input).replace(/^(?:(?:请问|请|帮我|带我|我想|给我|麻烦|能不能|可以|看看|看一下|查一下|告诉我|问问|查查|一下|那|说说|现在|今天|岛上|最近))+/u,'').replace(/(?:吗|呀|呢|啊|吧|啦)+$/u,'')
  if(!message)return null
+ const lookup=message.match(/^(?:找一下|找找|去找|找|去见|见见|拜访)(.{1,30})$/u)||message.match(/^(.{1,30}?)(?:现在)?在哪里$/u)
+ if(lookup){
+  const match=index.byName.get(lookup[1])
+  if(match&&!roster.some(r=>r.id===match.id))return {kind:'member',id:match.id}
+ }
  if(/^(?:打开|去|看看|看|展开)?(?:整个|所有|我的)?(?:群岛航海图|航海图|群岛地图|航线图|各岛航线)$/.test(message))return {kind:'chart'}
  if(/^(?:(?:回到|打开|查看|接着|接上|继续|翻到|翻开|去看|找回|看)?(?:上次|昨天|之前|刚才|项目|我的)?(?:的)?(?:项目书签|书签|那一页|那页|留的稿子|留的稿|那份稿子)|接着备(?:上次)?那节课|上次(?:我们)?(?:聊|做|写)到哪(?:里|儿)?了?)$/.test(message))return {kind:'bookmarks'}
  if(/^(?:谁|哪位伙伴|有哪些伙伴)(?:还)?(?:正)?在等我(?:决定|拍板|验收|处理|回复)?$|^(?:有什么|哪些事|有什么事|还有什么事|有没有人)(?:情)?(?:在)?等我(?:验收|决定|处理|拍板)?$|^手帐里有什么事情等我拍板$/.test(message))return {kind:'waiting'}

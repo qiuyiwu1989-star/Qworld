@@ -3,6 +3,7 @@ import {seatPlan} from '../council/seats.js'
 import {journal} from '../council/guest.js'
 import {kit} from '../rooms/kit.js'
 import {placeMarks} from './navigation.js'
+import {responsibility} from './routines.js'
 
 function activeGuest(s,id){
   return typeof id==='string'&&id.startsWith('guest-')&&id.length>6&&
@@ -103,24 +104,40 @@ export function plazaGuests({world,island,labels,paths,label,tether,shadow,selec
       b.title='拜访 '+name;b.setAttribute('aria-label','拜访'+name)
       b.onpointerdown=e=>{if(e.button===0)b.setPointerCapture?.(e.pointerId)}
       const color='#'+coat.toString(16).padStart(6,'0')
-      const icon=document.createElement('i'),caption=document.createElement('span')
+      const icon=document.createElement('i'),caption=document.createElement('bdi'),status=document.createElement('span')
       icon.style.cssText='width:10px;height:12px;flex-shrink:0;border-radius:2px;clip-path:polygon(0 0,65% 0,100% 30%,100% 100%,0 100%);background:'+color
       caption.textContent=name
       caption.style.cssText='overflow:hidden;text-overflow:ellipsis;min-width:0'
       b.style.color='#402851';b.style.border='1.5px solid '+color
-      b.replaceChildren(icon,caption)
-      visitors.push({id,i:id,b,m,line:tether(paths,id,color)})
+      b.replaceChildren(icon,caption,status)
+      visitors.push({id,i:id,name,status,b,m,line:tether(paths,id,color)})
     }
     return true
   }
+  // A visiting journal has its own stable identity. Its badge follows the
+  // same assignment evidence as a resident, even outside the saved team.
+  function updateWork(live){
+    for(const guest of visitors){
+      const {badge,busy}=responsibility(live,guest.id)
+      guest.busy=busy
+      if(guest.badge===badge)continue
+      guest.badge=badge
+      const label=guest.name+(badge?' · '+badge:'')
+      guest.b.title='拜访 '+label
+      guest.b.setAttribute('aria-label','拜访'+label)
+      guest.b.classList.toggle('hasWork',!!badge)
+      guest.b.classList.toggle('working',busy)
+      guest.status.textContent=badge
+    }
+  }
   function face(camera,t,first){
-    for(const {m} of visitors){
+    for(const {m,busy} of visitors){
       const dx=camera.position.x-m.position.x,dz=camera.position.z-m.position.z
       const toward=Math.atan2(dx,dz)
       const inward=Math.atan2(island.center.x-m.position.x,island.center.z-m.position.z)
       m.rotation.y=toward+(first?0:.43*Math.sin(inward-toward))
-      m.userData.tick(t,false,false)
+      m.userData.tick(t,false,!!busy)
     }
   }
-  return {visitors,sync,face,clear}
+  return {visitors,sync,face,clear,updateWork}
 }

@@ -180,6 +180,10 @@ body:has(#view[data-coast=live]) #toast{top:auto;bottom:max(157px,calc(env(safe-
 .seaStop[aria-current] b,.seaQuay[aria-current]{background:var(--pine);color:var(--paper)}
 .seaMarker{position:absolute;bottom:1%;right:4%;display:grid;place-items:center;background:#ffd16e;color:#653915;border:2px solid var(--paper);border-radius:50%;width:28px;height:28px;box-shadow:0 2px 4px #10595e36}
 .seaMarker svg{width:19px;height:19px}
+.seaSaved{position:absolute;display:grid;place-items:center;inset:8% auto auto 5%;width:28px;height:30px;padding-bottom:5px;background:#ad411f;color:#fff9e4;clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%)}
+.seaSaved svg{width:17px;height:17px}
+.seaQuay[data-bookmarked]{text-decoration:underline 2px #be4e23;text-underline-offset:4px}
+#labels .coast-mark[data-bookmarked]:before{content:"";position:absolute;top:-4px;right:9px;width:10px;height:14px;background:#b13818;clip-path:polygon(0 0,100% 0,100% 100%,50% 74%,0 100%);pointer-events:none}
 .seaStop small{font-size:12px;line-height:1.4;margin:5px 0 0;color:#135059;font-weight:560}
 .seaBanner{display:flex;align-items:center;font-size:13px;color:#1b585e;font-weight:690;letter-spacing:.06em;gap:10px;margin:13px 8px 12px}
 .seaBanner:before,.seaBanner:after{content:'';flex:1;border-top:2px dotted #257a848c}

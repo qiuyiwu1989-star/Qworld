@@ -105,13 +105,14 @@ export function createWorld({canvas,labels,emit,snapshot}){
  const controls=[...document.querySelectorAll('#identity,#hud,#camera,#dock,#interaction,#tips,#leave')]
  const coastControls=[...document.querySelectorAll('#identity,#hud,#dock,#leave,#shoreTray,#shorePassage,#toast')]
  const plaza=plazaGuests({world,island,labels,paths,label,tether,shadow,select:selectGuest})
- let people=characters,places=[...characters,...landmarks]
+ let people=characters,places=[...characters,...landmarks],visiting=false
  function selectGuest(id){
   if(!stopped&&!room&&!panel&&!dialogue?.target&&plaza.visitors.some(g=>g.id===id))emit('action','plaza-guest-'+id)
  }
  function setParty(ids,refresh=false){
   const previous=party
-  party=plazaParty(ids,snapshot,refresh)
+  party=plazaParty(ids,snapshot,refresh&&!visiting)
+  if(!party.length)visiting=false
   for(const i of previous)if(Number.isInteger(i)&&!party.includes(i))characters[i].restAtHome=2.5
   if(!plaza.sync(party,snapshot))return
   people=[...characters,...plaza.visitors]
@@ -158,6 +159,7 @@ export function createWorld({canvas,labels,emit,snapshot}){
   }
   const live={jobs:s.jobs.filter(isWorkJob)}
   work=characters.map(({id})=>responsibility(live,id))
+  plaza.updateWork(live)
   for(const {i,props} of characters)props.set(work[i])
   showWork()
  }
@@ -306,10 +308,15 @@ export function createWorld({canvas,labels,emit,snapshot}){
  function leave(){
   stopMove();indoor.leave();room='';marks.forEach(b=>b.remove());marks=[];emit('room','')
  }
- function gather(ids){
+ function gather(ids,temporary=false){
+  visiting=temporary
   setParty(ids)
+  if(plaza.visitors.length)plaza.updateWork({jobs:snapshot.jobs.filter(isWorkJob)})
   buddy=-1;emit('dismiss');if(room)leave()
-  if(party.length){mode=previousMode='follow';emit('view',mode);angle=0;zoom=plaza.visitors.length?1.92:1.56;go(center);emit('notice','小队正前往广场，点名签开始交流。')}
+  if(party.length){
+   mode=previousMode='follow';emit('view',mode);angle=0;zoom=plaza.visitors.length?1.92:1.56
+   go(center);emit('notice',visiting?'广场见。点名签打招呼，原来的小队已保留。':'小队正前往广场，点名签开始交流。')
+  }
   else reset()
  }
  function accompany(index){
@@ -694,6 +701,7 @@ export function createWorld({canvas,labels,emit,snapshot}){
  return {config,markDialogue,reset,agenda,visit,nearestResident,approach,goBuilding,sail,enter,leave,changeMode,magnify,setPanel,converse,gather,accompany,stop,
   // CSS pixels relative to the canvas, matching hit() and the actual buttons.
   names:()=>visibleNames.map(p=>({...p})),
+  get visiting(){return visiting},
   get agendaId(){return agendaId},get companion(){return buddy},get party(){return party},get room(){return room},get mode(){return mode},
   get stats(){return {x:h.x,z:h.z,mode,room,fps:Math.round(1/Math.max(.001,moveTime)),calls:renderer.info.render.calls}}}
 }

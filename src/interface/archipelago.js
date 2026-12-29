@@ -6,6 +6,7 @@ import {regionNames,regionOf,slotFor,occupiedRegions,projectRegion} from '../../
 import {regionChanges,shelfPlan} from '../../Qworld/blueprint.js'
 import {drawMap} from '../../Qworld/map.js'
 import {seaChart,landing} from './sea-chart.js'
+import {markedVenues} from '../shared/desks.js'
 
 function face(id){
  const img=el('img','','portrait')
@@ -80,6 +81,7 @@ function chartPage(c,{id,frame,region}){
  const island=frame?.offer?.island||(!frame&&findIsland(c,id))
  if(!island)return c.render('航线已变更',primary('回到群岛',()=>c.first('atlas')))
  const staging=!!frame,at=landing(island,region||frame?.offer.region)
+ const saved=!staging&&markedVenues(c.state())
  const here=island.plots.filter(p=>regionOf(p.slot)===at)
  const action=plot=>c.open('seaside',{id:island.id,slot:plot.slot,frame})
  const jump=next=>c.open('chartPage',{id:island.id,frame,region:next},true)
@@ -93,7 +95,7 @@ function chartPage(c,{id,frame,region}){
   row(tag(landscape[island.biome]),tag(regionNames[at]+' · '+here.length+' 处场所'),staging&&tag('还没写入存档','warm'),sail),
   island.details?.length&&note(island.details.map(k=>ornaments[k]).join(' · ')),
   note(detail),buttons,
-  ...here.map(p=>line(position[p.slot]+' · '+p.name,hues[p.color]+buildings[p.kind]+tiers(p)+' · '+role(p.host).name+' · '+purpose[p.action],()=>action(p),'next',face(p.host))),
+  ...here.map(p=>line(position[p.slot]+' · '+p.name,(saved&&saved.has(p.venueId)?'留有项目书签 · ':'')+hues[p.color]+buildings[p.kind]+tiers(p)+' · '+role(p.host).name+' · '+purpose[p.action],()=>action(p),'next',face(p.host))),
   !staging&&c.state().atlas.undo?.id===island.id&&link('撤销上次建设',()=>c.coast.undo(c.state().atlas.version)))
 }
 
@@ -254,6 +256,18 @@ export function createArchipelago(c){
   revise.id='revise-'+mode
   return wrap('shoreDecide',revise,apply)
  }
+ function ribbons(){
+  if(!trip||trip.frame)return
+  const saved=markedVenues(c.state())
+  for(const sign of view.querySelectorAll('.coast-mark[data-slot]')){
+   const slot=slotFor(trip.region,sign.dataset.slot)
+   const plot=trip.island.plots.find(p=>p.slot===slot)
+   const marked=plot&&saved.has(plot.venueId)
+   sign.toggleAttribute('data-bookmarked',!!marked)
+   if(marked)sign.setAttribute('aria-description','留有项目书签')
+   else sign.removeAttribute('aria-description')
+  }
+ }
  function draw(){
   clearTimeout(expiry)
   if(!trip)return
@@ -276,6 +290,7 @@ export function createArchipelago(c){
   passage.hidden=!lane
   if(lane)passage.append(lane)
   if(!frame){
+   ribbons()
    tray.replaceChildren(btn('我的群岛',()=>c.first('atlas'),'','boat'),btn('改建这里',()=>edit(c,island,'',region),'','chat'))
    return
   }
@@ -301,7 +316,7 @@ export function createArchipelago(c){
    if(!valid(trip.frame))draw()
    return
   }
-  if(trip.version===version())return
+  if(trip.version===version()){ribbons();return}
   const found=findIsland(c,trip.island.id)
   if(!found){c.world()?.leave();say('这一座岛已收起。');return}
   const region=landing(found,trip.region)

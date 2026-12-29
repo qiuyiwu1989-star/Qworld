@@ -12,6 +12,16 @@ export function activity(s){
 const live=s=>s.status==='running'||s.status==='queued'
 const current=r=>live(r)||['ready','changes','blocked'].includes(r.status)
 const actor=(s,id)=>role(id,s.guests)?.name||'原岗位'
+export function plazaInvite(c,ids,label){
+ if(c.flat()||!c.world()||!ids?.length||ids.length>6)return null
+ const targets=[...ids]
+ return btn(label,()=>{
+  const world=c.world(),s=c.state()
+  if(!world||targets.some(id=>!activity(s).members.has(id)))return c.repaint()
+  world.gather(targets,true)
+  c.interaction()
+ },'secondary','people')
+}
 function face(id){
  const i=roster.findIndex(p=>p.id===id)
  if(i<0)return icon('people')
@@ -59,8 +69,10 @@ function activityView(c,a){
  const kind=a.kind||'all'
  const mode=key=>{a.kind=key;a.count=10;c.repaint()}
  const report=activitySummary(idx,{kind}),items=report.rows.slice(0,a.count||10)
+ const group=a.projectId&&s.projects.find(p=>p.id===a.projectId&&p.status==='open')
  c.render(a.projectId?idx.name+' · 分工':'岛上在忙什么',
   a.projectId&&note('只看这个项目的成员和参与过正式委托的在岗伙伴。'),
+  group&&group.team.every(id=>idx.members.has(id))&&plazaInvite(c,group.team,'约项目组到广场'),
   row(...modes.map(([key,name])=>tab(name,key===kind,()=>mode(key)))),
   kind==='people'?directory(c,idx,a):wrap('isleReport',p(report.text),
    ...items.map(r=>line(r.by+' · '+r.tag,short(r.title,58)+' · 第 '+r.n+' 稿 · '+r.provider,()=>c.open('onDuty',{id:r.actor,job:r.id,projectId:a.projectId}),'next',face(r.actor))),
@@ -123,6 +135,7 @@ function onDuty(c,a){
    trace?.length>1&&disclose('谁接了哪一步',...trace)):
     wrap('savedPage',p(a.job?'原来的委托已变化，请重新选择。':desc),p(role(a.id,s.guests)?.description||m.role)),
   row(index>=0&&!c.flat()&&btn('去找'+m.name,()=>c.visit(index),'secondary','path'),
+   index<0&&plazaInvite(c,[m.id],'约到广场'),
    btn('认识这个岗位',()=>c.open('resident',{id:a.id}))),
   line('核对设备签收','看独立设备的登记、签收和交回记录',()=>c.open('evidence',{id:m.id}),'next','circle'),
   note('名签代表岗位。分工、实际执行通道和独立设备各有自己的记录。'),

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {existsSync,mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {tables,deskHint} from '../src/shared/desks.js'
+import {tables,deskHint,markedVenues} from '../src/shared/desks.js'
 import {roleEvidence} from '../src/device/evidence.js'
 import {createLibrary} from '../src/library/index.js'
 import {serve} from '../server.mjs'
@@ -15,6 +15,20 @@ const job=(id,change={})=>({id,title:hidden,team:['fande'],skill:'research',stat
 const sample=()=>({projects:[{id:'p',status:'open',name:hidden,tasks:['a','b','c']}],
  jobs:[job('a'),job('b'),job('c',{skill:'brief'})],
  atlas:{islands:['1','2','3'].map((id,i)=>({id,name:'同名岛',plots:[{slot:'center',name:'同名书屋',venueId:i?id:undefined}]}))}})
+test('海图只显示关联了书签的场所编号。共享一页、移位、解关联和撤销不会泄漏项目名或问题',()=>{
+ const s=sample(),link=venueId=>({venueId,projectId:'p'})
+ assert.equal(markedVenues(s).size,0)
+ s.continuity={links:[link('2'),link('3'),{venueId:'4',projectId:'unrelated'}],bookmarks:[]}
+ assert.equal(markedVenues(s).size,0)
+ s.continuity.bookmarks.push({projectId:'p',jobId:'a',n:1,question:hidden})
+ assert.deepEqual([...markedVenues(s)],['2','3'])
+ s.atlas.islands[1].plots[0].slot='north-left'
+ assert.deepEqual([...markedVenues(s)],['2','3'])
+ s.continuity.links.shift()
+ assert.deepEqual([...markedVenues(s)],['3'])
+ s.continuity.bookmarks.pop()
+ assert.equal(markedVenues(s).size,0)
+})
 test('同一名字不等于同一地方，旧场所先确认改建，关联和迁移认场所编号',()=>{
  const s=sample()
  assert.deepEqual(tables(s).map(t=>t.venueId),['2','3'])

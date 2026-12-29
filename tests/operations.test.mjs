@@ -124,6 +124,47 @@ test('本机会话彼此独立，跨来源请求不能读取或更改岛上资�
   assert.deepEqual((await a.api('probe',{})).state.providers,[])
 })
 
+test('只有本人的进度请求可等到下一次修改，响应不带手帐内容，旧入口仍立即可查',async t=>{
+ const {request,api}=await site(t)
+ const before=await api('revision')
+ const path='/api/revision?after='+before.revision
+ assert.equal((await request(path,{key:null})).status,401)
+ assert.equal((await request(path,{origin:'https://other.invalid'})).status,403)
+ for(const bad of ['-1','a','1.5','4&after=2','0&extra=x','999999999999999999999']){
+  await api('revision?after='+bad,undefined,400)
+ }
+ const pending=[request(path),request(path)]
+ const stale=await api('revision?after='+(before.revision+1))
+ assert.deepEqual(stale,before)
+ const text='个人笔记不进入进度响应'
+ const result=await api('memory',{scope:'resident',owner:'hermes',text})
+ for(const r of await Promise.all(pending)){
+  assert.equal(r.status,200)
+  assert.deepEqual(r.body,{...before,revision:result.state.revision})
+  assert.ok(!JSON.stringify(r.body).includes(text))
+ }
+ assert.deepEqual((await request(path)).body,await api('revision'))
+ const idle=await api('revision?after='+result.state.revision)
+ assert.equal(idle.revision,result.state.revision)
+})
+test('取消等待或关闭本机服务都释放进度请求，不写新记录',async t=>{
+ const x=await site(t)
+ const {revision}=await x.api('revision')
+ const route='/api/revision?after='+revision
+ for(let i=0;i<4;i++){
+  const controller=new AbortController()
+  const pending=x.request(route,{signal:controller.signal})
+  await nextTurn()
+  controller.abort()
+  await assert.rejects(pending,e=>e.name==='AbortError')
+ }
+ const pending=x.request(route)
+ await new Promise(resolve=>setTimeout(resolve,80))
+ x.close()
+ assert.equal((await pending).status,503)
+ await x.restart()
+ assert.equal((await x.api('revision')).revision,revision)
+})
 test('格式错误、查询过长、请求体超限和无效朗读输入均不改变存档',async t=>{
   const voice=simulatedVoice(t)
   const {request,api}=await site(t)

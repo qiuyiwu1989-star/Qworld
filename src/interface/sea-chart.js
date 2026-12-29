@@ -3,6 +3,7 @@ import {coastlines,landscape} from '../shared/place-names.js'
 import {occupiedRegions,regionOf,regionNames} from '../../Qworld/regions.js'
 import {drawMap} from '../../Qworld/map.js'
 import {landmark,waters} from './sea-chart-art.js'
+import {markedVenues} from '../shared/desks.js'
 
 // Fixed routes have an internal key. A custom island may share any of their
 // display names, so its route is always its saved id, never the label.
@@ -69,6 +70,7 @@ function navigateKeys(e){
 
 export function seaChart(c,from){
  const {ports,current}=course(c,from)
+ const bookmarks=markedVenues(c.state())
  const chart=wrap('seaChart')
  chart.setAttribute('role','navigation')
  chart.setAttribute('aria-label','群岛航线')
@@ -101,7 +103,9 @@ export function seaChart(c,from){
   const island=own?drawMap(p.island,p.region):landmark(p.key)
   const art=wrap('seaIsland',island)
   if(here)art.append(el('span',icon('boat'),'seaMarker'))
-  const detail=el('small',own?landscape[p.island.biome]+' · '+p.island.plots.length+' 处场所':p.detail)
+  const pages=own&&new Set(p.island.plots.filter(plot=>bookmarks.has(plot.venueId)).map(plot=>regionOf(plot.slot)))
+  if(pages?.size)art.append(el('span',icon('book'),'seaSaved'))
+  const detail=el('small',pages?.size?'留有项目书签':own?landscape[p.island.biome]+' · '+p.island.plots.length+' 处场所':p.detail)
   detail.id=stop.getAttribute('aria-describedby')
   stop.append(art,el('b',name),detail)
   const port=wrap('seaPort',stop)
@@ -110,6 +114,11 @@ export function seaChart(c,from){
    for(const key of p.areas){
     const item=btn(regionNames[key],()=>go(p,key),'seaQuay')
     item.dataset.region=key
+    if(pages.has(key)){
+     item.dataset.bookmarked=''
+     item.title='这里留有项目书签'
+     item.setAttribute('aria-description',item.title)
+    }
     item.setAttribute('aria-label','去自建岛「'+p.name+'」的'+regionNames[key])
     if(here&&key===p.region)item.setAttribute('aria-current','location')
     quays.append(item)

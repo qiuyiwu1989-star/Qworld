@@ -65,6 +65,20 @@ export async function serve({port=portNumber,folder=join(root,'local'),dir=join(
  const workFor=readWorkLinks()
  const visits=createVisits(dir)
  const tickets=new Map(),readings=new Set()
+ // Only the owner's authenticated revision call can wait. Reserve browser
+ // connections for actions and never send work contents with a wake-up.
+ const watchers=new Set()
+ const notify=()=>{for(const finish of watchers)finish()}
+ function untilEdit(res){
+  return new Promise(resolve=>{
+   const finish=()=>{
+    clearTimeout(timeout);watchers.delete(finish);res.off('close',finish);resolve()
+   }
+   const timeout=setTimeout(finish,1300)
+   res.once('close',finish)
+   watchers.add(finish)
+  })
+ }
  let origin,store,engine,probing,relay,island,closing=false
  const devices=()=>relay??=createRelay({folder:join(folder,'device'),getState:()=>store.state})
  const channels=providers||startingProviders()
@@ -141,7 +155,16 @@ export async function serve({port=portNumber,folder=join(root,'local'),dir=join(
      return reply(res,200,data)
     }
     if(route==='state')return reply(res,200,engine.getState())
-    if(route==='revision')return reply(res,200,{revision:store.state.revision,queueFault:engine.queueFault,day:dayKey(),release})
+    if(route==='revision'){
+     if(params.has('after')){
+      const after=params.get('after')
+      must(params.size===1&&/^(0|[1-9]\d*)$/.test(after)&&Number.isSafeInteger(Number(after)),'进度编号无效')
+      if(Number(after)===store.state.revision&&watchers.size<3&&!res.destroyed)await untilEdit(res)
+      if(res.destroyed)return
+      must(!closing,'服务正在关闭',503)
+     }
+     return reply(res,200,{revision:store.state.revision,queueFault:engine.queueFault,day:dayKey(),release})
+    }
     if(route==='backup')return reply(res,200,backup(store.state))
     if(route==='history')return reply(res,200,history)
     if(route==='shelf-size')return reply(res,200,{count:library.items.length})
@@ -245,7 +268,7 @@ export async function serve({port=portNumber,folder=join(root,'local'),dir=join(
  origin='http://127.0.0.1:'+server.address().port
  try{
   store=openStore(join(folder,'island.sqlite'))
-  engine=createEngine({store,library,model,providers:channels,benchmarks:readJSON(join(root,'src/eval/report.json'),{}).cases||[]})
+  engine=createEngine({store,library,model,providers:channels,notify,benchmarks:readJSON(join(root,'src/eval/report.json'),{}).cases||[]})
   island=makeIsland({engine,library,infer:islandModel||generate,
    available:()=>channels.some(c=>c.name==='qwen'&&c.ready)&&
      (!!islandModel||(!providers&&!model&&localProbe().ready))})
@@ -253,7 +276,7 @@ export async function serve({port=portNumber,folder=join(root,'local'),dir=join(
  }catch(e){server.close();throw e}
  function close(){
   if(closing)return
-  closing=true;for(const r of readings)r.abort()
+  closing=true;notify();for(const r of readings)r.abort()
   island?.clear();visits.close();relay?.close();engine.shutdown();if(!providers)stopQwen();server.close();server.closeIdleConnections();store.close()
  }
  return {origin,key,close,store,engine}

@@ -2,6 +2,14 @@ import {regionOf,regionNames} from '../../Qworld/regions.js'
 import {position} from './place-names.js'
 import {bookable} from './continuity.js'
 
+// A ribbon answers only "can I resume here?" No draft, question, project
+// name or role data needs to enter terrain generation or visitor scenes.
+export function markedVenues(s){
+ const marked=new Set((s.continuity?.bookmarks||[]).map(b=>b.projectId))
+ const links=(s.continuity?.links||[]).filter(l=>marked.has(l.projectId))
+ return new Set(links.map(l=>l.venueId))
+}
+
 // The actual venue id follows a move. Never infer a link from a name or slot.
 export function tables(s){
  const projects=new Map((s.projects||[]).map(p=>[p.id,p]))

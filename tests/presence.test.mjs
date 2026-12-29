@@ -41,6 +41,8 @@ test('003 只接本机只读问题，连续指令和文案不被误认',()=>{
  for(const text of ['范德呢，帮我写一个他在忙什么的故事','告诉我你现在在做什么，然后全部发出去','把谁在等我写成一段文章','让范德给我找一本书','你怎么看这个设计','设计一座叫做大家在忙什么的岛','看看谁在等我，并交给他','阿舟在做什么'])assert.equal(islandQuestion(text,idx),null,text)
  for(const text of ['范德，你在做什么？','范德现在在忙什么','你在忙啥','你在干什么'])assert.deepEqual(islandQuestion(text,idx,'fande'),{kind:'member',id:'fande'},text)
  assert.deepEqual(islandQuestion('阿榆在忙什么',idx),{kind:'member',id:'u1'})
+ for(const phrase of ['我想找阿榆','请问阿榆在哪里','找一下阿榆','去见阿榆'])assert.deepEqual(islandQuestion(phrase,idx),{kind:'member',id:'u1'},phrase)
+ for(const phrase of ['找阿榆并派工','找阿榆写稿','去找阿舟','找阿林','找一篇介绍阿榆的文章'])assert.equal(islandQuestion(phrase,idx),null,phrase)
  assert.deepEqual(islandQuestion('接着备那节课',idx),{kind:'bookmarks'})
  assert.deepEqual(islandQuestion('我不在的时候发生了什么？',idx),{kind:'news'})
  assert.deepEqual(islandQuestion('谁在等我？',idx),{kind:'waiting'})

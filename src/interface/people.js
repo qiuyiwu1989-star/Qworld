@@ -1,6 +1,6 @@
 import {el,btn,primary,line,row,p,title,note,copy,time,tag,short,tab,link,select,field,input,wrap,disclose,empty,say,external,dot} from './dom.js'
 import {roster,rooms,role,focusOf,palette,skill,skills,statuses,providerName,active,latest} from '../shared/catalog.js'
-import {currentLine} from './activity.js'
+import {currentLine,plazaInvite} from './activity.js'
 import {isWorkJob} from '../shared/presence.js'
 const portrait=i=>{
  if(i<0)return el('b','客','tag')
@@ -56,7 +56,8 @@ function resident(c,{id}){
  row(i>=0&&c.canTalk?.()?primary('当面聊聊',()=>c.talk(id),'chat'):primary('聊一聊',()=>c.open('chat',{id}),'chat'),btn(i<0?r.status==='trial'?'发起试做':'交办任务':'交办 · '+skill(skillId).label,()=>c.open('compose',{skill:skillId,owner:id}),'secondary','paper')),
  i>=0&&c.canTalk?.()&&link('选通道或看往期对话',()=>c.open('chat',{id})),
  i>=0&&row(!c.flat()&&btn(buddy?'结束同行':'一起散步',()=>{c.world().accompany(buddy?-1:i);c.interaction()}),btn('进'+r.home,()=>c.roomOpen(rooms[i])),joinButton()),
- i<0&&r.status==='active'&&wrap('tinted',el('b','文字岗位 · 已转正'),note('加入小队后，到广场集合就能见到这位手帐伙伴。也可以请他参加圆桌或负责项目。'),
+ i<0&&r.status==='active'&&wrap('tinted',el('b','文字岗位 · 已转正'),note('可以临时约到广场，也可以请这位伙伴参加圆桌或负责项目。见面不会改变小队或发出委托。'),
+  !c.world()?.party?.includes(id)&&plazaInvite(c,[id],'约到广场'),
   row(joinButton(),btn('以此岗位新建项目',()=>c.open('projectEdit',{lead:id,team:[id]})),link('选已有项目',()=>c.open('projects')))),
  proof&&line('查看转正依据',short(proof.title,55)+' · 第 '+r.qualification.n+' 稿',()=>c.open('detail',{id:proof.id,n:r.qualification.n})),
  i<0&&link('管理这个岗位',()=>c.open('guests')),

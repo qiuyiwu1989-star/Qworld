@@ -173,6 +173,7 @@ function interaction(){
   if(item&&['running','ready','blocked','changes','queued'].includes(item.status))n.append(btn('看工作',()=>first('onDuty',{id}),'','paper'))
  }
  else if(world?.companion>=0)n.append(btn('去栈桥看海',()=>world.sail(),'','boat'))
+ if(world?.visiting)n.append(btn('道别',()=>{world.gather([]);interaction()},'','back'))
  n.hidden=!n.childElementCount
 }
 function visit(i){
@@ -260,11 +261,17 @@ function clock(){
  $('time').textContent=d.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})
  $('climate').firstChild.replaceChildren(icon(m.night?'moon':'sun'))
 }
+let revisionTimer
 async function refresh(){
+ clearTimeout(revisionTimer)
  if(!state||refreshing||document.hidden)return
  refreshing=true
+ const started=performance.now(),after=state.revision
+ let changed=false
  try{
-  const ver=await request('revision')
+  const ver=await request('revision?after='+after)
+  changed=ver.revision>after
+  if(document.hidden)return
   if(!connection){say('风铃岛已重新连接');connection=true}
   const newDay=!!ver.day&&ver.day!==lastDay
   const checking=state.providers.some(p=>p.checking)
@@ -283,7 +290,13 @@ async function refresh(){
    }else repaint()
   }
  }catch(e){if(connection){say('岛屿服务已断开，请重新启动懿世界。',true);connection=false}}
- finally{refreshing=false}
+ finally{
+  refreshing=false
+  // Fast handoffs can finish between fixed polls. Wake on a committed
+  // revision and coalesce a burst, retaining the previous idle request rate.
+  const delay=!connection?1350:changed?55:Math.max(50,1350-(performance.now()-started))
+  if(!document.hidden)revisionTimer=setTimeout(refresh,delay)
+ }
 }
 async function init(){
  document.querySelectorAll('[data-icon]').forEach(n=>{n.append(icon(n.dataset.icon));if(n.getAttribute('aria-label'))n.title=n.getAttribute('aria-label')})
@@ -341,7 +354,7 @@ async function init(){
    }
   }
  },true)
- setInterval(refresh,1350)
+ refresh()
  setInterval(()=>{clock();world?.config(state)},30000)
  document.addEventListener('visibilitychange',refresh)
  try{
