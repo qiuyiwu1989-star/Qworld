@@ -227,18 +227,18 @@ async function views(){
     }),check)
     // The camera hides names until it has returned from a panel. Wait for
     // the actual projected reference points even at low software frame rates.
-    await page.waitForFunction(async titles=>{
-      const read=()=>{
-        const labels=Array.from(document.querySelectorAll('#labels button:not([hidden])'))
-        return titles.map(title=>labels.find(b=>b.textContent===title)?.getBoundingClientRect())
-      }
-      const first=read()
-      if(first.some(r=>!r?.width||!r.height))return false
-      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
-      return read().every((r,i)=>r?.width&&r.height&&Math.hypot(r.x-first[i].x,r.y-first[i].y)<3)
-    },check)
-    const before=await readMarks()
-    assert(before.every(Boolean),'视角切换后参照物未出现')
+    const started=Date.now()
+    let before,last,stable=0
+    while(Date.now()-started<(useChromium?60000:22000)){
+      const frame=await readMarks()
+      const still=last&&frame.every((p,i)=>p&&last[i]&&Math.hypot(p[0]-last[i][0],p[1]-last[i][1])<3)
+      stable=still?stable+1:0
+      if(stable>=2){before=frame;break}
+      last=frame
+      await page.waitForTimeout(100)
+    }
+    assert(before?.every(Boolean),'视角切换后参照物未稳定 · '+name)
+    console.log(name+' · 参照物就位 '+(Date.now()-started)+' 毫秒')
     let displacement=0
     await page.keyboard.down(k)
     try{
