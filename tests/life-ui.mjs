@@ -118,7 +118,8 @@ async function visit(flat,offline=false){
    if(u.origin!==app.origin){errors.push('未经允许的外部请求');return r.abort()}
    if(request.method()!=='GET'){
     writes.push(path)
-    if(!/^\/api\/(?:pair|island-(?:talk|keep|bring|forget)|continuity|settings)$/.test(path)){errors.push(path);return r.abort()}
+    if(!/^\/api\/(?:pair|island-(?:talk|keep|bring|forget)|continuity|settings)$/.test(path)&&
+       !(stage==='广场口信预览'&&path==='/api/preview')){errors.push(path);return r.abort()}
    }
    return r.continue()
   })
@@ -351,7 +352,68 @@ async function visit(flat,offline=false){
    await shot('临时项目组')
    await press(meet);await panel('meet')
    assert.match(await text(),/阿榆/)
-   await click('close');await press(goodbye);await sign.waitFor({state:'detached'})
+   await click('close')
+   stage='广场口信预览'
+   // A width/height assignment clears the WebGL buffer. It may not end
+   // that callback without a draw, even at the reduced-motion frame rate.
+   await page.evaluate(()=>{
+    const canvas=document.getElementById('scene'),gl=canvas.getContext('webgl2')
+    const report=window.resizeReport={resizes:0,blank:0}
+    let cleared=false
+    for(const name of ['width','height']){
+     const descriptor=Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype,name)
+     Object.defineProperty(canvas,name,{...descriptor,set(x){
+      descriptor.set.call(canvas,x)
+      if(cleared)return
+      cleared=true;report.resizes++
+      queueMicrotask(()=>{if(cleared)report.blank++;cleared=false})
+     }})
+    }
+    for(const method of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced']){
+     const draw=gl[method].bind(gl)
+     gl[method]=(...args)=>{cleared=false;return draw(...args)}
+    }
+   })
+   const tell=q('#interaction').getByRole('button',{name:'当面交代'})
+   const greeting='给孩子们上自然课。请范德写一句开场白，再请阿榆列一条观察标准。'
+   for(const [width,height] of [[320,568],[568,320],[1280,800]]){
+    await page.setViewportSize({width,height})
+    await tell.waitFor();await wait(220)
+    const visible=await tell.evaluate(el=>{
+     const rect=el.getBoundingClientRect()
+     return rect.left>=0&&rect.top>=0&&rect.right<=innerWidth&&rect.bottom<=innerHeight
+    })
+    assert.ok(visible,'广场入口超出屏幕')
+    await press(tell);await panel('plazaBrief')
+    const field=q('#sheet textarea').first()
+    if(width===320){
+     await tap('点名阿榆')
+     assert.equal(await field.inputValue(),'@阿榆：')
+     await field.fill('范德写一句开场白')
+     await tap('看分工');await q('.plazaIssue').filter({hasText:'还没说到阿榆'}).waitFor()
+     assert.equal(writes.filter(p=>p==='/api/preview').length,0)
+     await field.fill(greeting)
+    }
+    assert.equal(await field.inputValue(),greeting)
+    await shot('当面交代'+width)
+    await tap('看分工');await panel('preview')
+    await shot('分工'+width)
+    for(const detail of await q('#sheet .plazaPart summary').all())await press(detail)
+    const parts=await q('#sheet .plazaPart .copy').allInnerTexts()
+    assert.equal(parts.length,2)
+    assert.ok(parts[0].includes('开场白')&&!parts[0].includes('观察标准'))
+    assert.ok(parts[1].includes('观察标准')&&!parts[1].includes('开场白'))
+    assert.ok(parts.every(x=>x.includes('给孩子们上自然课')&&!x.includes('海边观察组')&&!x.includes(secret)))
+    await tap('返回修改');await panel('plazaBrief')
+    assert.equal(await field.inputValue(),greeting)
+    await click('close')
+   }
+   assert.equal(writes.filter(p=>p==='/api/preview').length,3)
+   const report=await page.evaluate(()=>window.resizeReport)
+   console.log('画布尺寸变化和未重画次数',report)
+   assert.ok(report.resizes>=2)
+   assert.equal(report.blank,0,'不得先清空画布，留到下一帧再画')
+   await press(goodbye);await sign.waitFor({state:'detached'})
   }
   assert.deepEqual(state().settings.team,['claude'])
   assert.deepEqual(state().jobs,before)

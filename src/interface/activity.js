@@ -12,14 +12,13 @@ export function activity(s){
 const live=s=>s.status==='running'||s.status==='queued'
 const current=r=>live(r)||['ready','changes','blocked'].includes(r.status)
 const actor=(s,id)=>role(id,s.guests)?.name||'原岗位'
-export function plazaInvite(c,ids,label){
+export function plazaInvite(c,ids,label,projectId){
  if(c.flat()||!c.world()||!ids?.length||ids.length>6)return null
  const targets=[...ids]
  return btn(label,()=>{
   const world=c.world(),s=c.state()
   if(!world||targets.some(id=>!activity(s).members.has(id)))return c.repaint()
-  world.gather(targets,true)
-  c.interaction()
+  c.invite(targets,projectId)
  },'secondary','people')
 }
 function face(id){
@@ -72,7 +71,7 @@ function activityView(c,a){
  const group=a.projectId&&s.projects.find(p=>p.id===a.projectId&&p.status==='open')
  c.render(a.projectId?idx.name+' · 分工':'岛上在忙什么',
   a.projectId&&note('只看这个项目的成员和参与过正式委托的在岗伙伴。'),
-  group&&group.team.every(id=>idx.members.has(id))&&plazaInvite(c,group.team,'约项目组到广场'),
+  group&&group.team.every(id=>idx.members.has(id))&&plazaInvite(c,group.team,'约项目组到广场',group.id),
   row(...modes.map(([key,name])=>tab(name,key===kind,()=>mode(key)))),
   kind==='people'?directory(c,idx,a):wrap('isleReport',p(report.text),
    ...items.map(r=>line(r.by+' · '+r.tag,short(r.title,58)+' · 第 '+r.n+' 稿 · '+r.provider,()=>c.open('onDuty',{id:r.actor,job:r.id,projectId:a.projectId}),'next',face(r.actor))),

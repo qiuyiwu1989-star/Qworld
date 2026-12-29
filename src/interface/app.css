@@ -211,3 +211,44 @@ details{border-block-end:1px solid var(--line);padding:10px 0}summary{font-size:
 #interaction button:nth-child(2){color:var(--pine);background:var(--paper)}
 @media(max-width:390px){#interaction button{font-size:13px;padding:8px 12px}}
 @media(hover:hover){.deskEntry:hover,.talk-work:hover{background:#f6efd9}}
+
+/* A quick instruction stays in the square. The existing review sheet still
+   opens for the full per-role input before anything is submitted. */
+#panel[data-page=plazaBrief]{position:absolute;inset:auto auto max(20px,env(safe-area-inset-bottom)) 50%;transform:translateX(-50%);width:min(580px,calc(100% - 28px));min-height:0;max-height:calc(100dvh - 40px);border-radius:30px;box-shadow:0 8px 30px #152e2561;border:2px solid #fffff7}
+#panel[data-page=plazaBrief] #panelHeader{border:0;padding:10px 15px 0 22px}
+#panel[data-page=plazaBrief] h1{font-size:20px;overflow-wrap:anywhere}
+#panel[data-page=plazaBrief] #sheet{padding:4px 22px 15px}
+#view:has(+ #panel[data-page=plazaBrief]:not([hidden])) :is(#dock,#tips,#camera){display:none}
+.plazaFaces,.plazaActions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.plazaName{font-size:14px;gap:4px;padding:3px 10px 3px 4px;min-height:36px;border-radius:19px;background:#f0eedb;color:var(--pine);overflow-wrap:anywhere}
+.plazaName img{width:30px;height:30px;object-fit:contain}
+.plazaName svg{color:#8e4626;margin:0 3px 0 7px}
+.plazaLetter textarea{font-size:16px;margin:10px 0;background:#fffef9;border-radius:16px;min-height:74px}
+.plazaActions>div{flex:1;min-width:min(130px,100%)}
+.plazaActions>div[aria-busy=true]{flex-basis:100%}
+.plazaActions>div[aria-busy=true]~button{display:none}
+.plazaActions .row{margin:0}
+#interaction:has(button:nth-child(3)) button:last-child{color:var(--pine);background:var(--paper)}
+@media(max-width:420px){
+ #interaction:has(button:nth-child(3)){gap:5px}
+ #interaction:has(button:nth-child(3)) button{gap:4px;padding:7px 10px;font-size:13px}
+ #panel[data-page=plazaBrief]{width:calc(100% - 16px);bottom:max(9px,env(safe-area-inset-bottom));max-height:calc(100dvh - 24px)}
+ #panel[data-page=plazaBrief] #panelHeader{padding:6px 10px 0 16px}
+ #panel[data-page=plazaBrief] #sheet{padding:4px 15px 12px}
+}
+.plazaLetter .note{margin:5px 0 0;overflow-wrap:anywhere}
+.plazaIssue{margin:8px 0;color:#973c1a;font-size:14px;line-height:1.5}
+.plazaPart,.plazaShared{padding-block:8px}
+.plazaShared{border-bottom:1px dashed var(--line)}
+.plazaText{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.64;font-size:17px;margin:7px 0 3px}
+.plazaActor{display:flex;align-items:center;gap:8px;color:var(--pine)}
+.plazaActor img{width:46px;height:46px;object-fit:contain}
+.plazaActor svg{color:var(--orange);width:32px;height:32px;margin:7px}
+.plazaActor b{font-size:18px;overflow-wrap:anywhere}
+.plazaPart details{margin:2px 0 0}
+.plazaPart summary{font-size:13px;padding:6px 0}
+@media(max-height:420px){
+ #panel[data-page=plazaBrief]{bottom:6px;max-height:calc(100dvh - 12px)}
+ #panel[data-page=plazaBrief] #panelHeader{padding-top:4px}
+ .plazaLetter textarea{margin:5px 0;height:76px;padding:7px 10px}
+}

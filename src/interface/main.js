@@ -20,9 +20,10 @@ import {roster,rooms,active,latest,dayKey} from '../shared/catalog.js'
 import {createWorld,climate} from '../world/engine.js'
 import {peopleViews} from './people.js'
 import {workViews} from './work.js'
+import {plazaBrief,present} from './plaza-brief.js'
 import {knowledgeViews} from './knowledge.js'
 import {extras} from './extras.js'
-const routes={visitor,...archipelagoViews,...comparisonViews,...buildViews,...projectViews,...deskViews,...activityViews,trails,...relayViews,...councilViews,progress,retest,evaluations,exchange,...peopleViews,...workViews,...knowledgeViews,...extras}
+const routes={visitor,plazaBrief,...archipelagoViews,...comparisonViews,...buildViews,...projectViews,...deskViews,...activityViews,trails,...relayViews,...councilViews,progress,retest,evaluations,exchange,...peopleViews,...workViews,...knowledgeViews,...extras}
 const keyIn=location.hash.slice(1)
 if(keyIn)history.replaceState(null,'','/')
 let session=keyIn||''
@@ -62,7 +63,7 @@ let dialog
 let state,world,stack=[],current=null,flat=false,refreshing=false,ready=false,room='',near=-1,seenStamp=new Set(),connection=true,hasWorld=false
 let returnFocus=null,waitingForEdit=null,lastDay=dayKey()
 function mobilePanel(){
- const active=current&&matchMedia('(max-width:880px)').matches
+ const active=current&&(current.key==='plazaBrief'||matchMedia('(max-width:880px)').matches)
  $('view').inert=!!active||!!dialog?.visible
  if(active){
   $('panel').setAttribute('role','dialog')
@@ -124,6 +125,7 @@ function pop(){
 }
 function open(key,params={},replace=false){
  if(dialog?.visible)dialog.close()
+ if(key==='plazaBrief'&&!$('toast').classList.contains('warn'))$('toast').hidden=true
  if(!routes[key])return say('这个入口暂时无法打开',true)
  if(!replace&&current){current.top=$('sheet').scrollTop;stack.push(current);if(stack.length>30)stack.shift()}
  if(!current)returnFocus=document.activeElement?.closest('#view button')
@@ -155,11 +157,19 @@ function paint(top=0){
  if(document.activeElement?.tagName==='BODY'||!top&&!panel.contains(document.activeElement))$('title').focus({preventScroll:true})
 }
 function setting(values){return post('settings',{values})}
+let meeting
+function invite(ids,projectId){
+ if(!world||flat||ids.some(id=>!activity(state).members.has(id)))return
+ meeting={team:[...ids],projectId,draft:''}
+ world.gather(ids,true)
+ interaction()
+}
 function interaction(){
  const n=$('interaction')
  n.replaceChildren();n.hidden=true
  if(room||flat||current)return
  const party=(world?.party||[]).map(k=>Number.isInteger(k)?roster[k]?.id:state.guests.find(g=>g.id===k&&g.status==='active')?.id).filter(Boolean)
+ if(present(ctx,meeting))n.append(btn('当面交代',()=>first('plazaBrief',meeting),'','chat'))
  if(party.length>=2)n.append(btn('开始圆桌',()=>{
   const saved=state.settings.team
   const same=saved.length===party.length&&saved.every(id=>party.includes(id))
@@ -173,7 +183,7 @@ function interaction(){
   if(item&&['running','ready','blocked','changes','queued'].includes(item.status))n.append(btn('看工作',()=>first('onDuty',{id}),'','paper'))
  }
  else if(world?.companion>=0)n.append(btn('去栈桥看海',()=>world.sail(),'','boat'))
- if(world?.visiting)n.append(btn('道别',()=>{world.gather([]);interaction()},'','back'))
+ if(world?.visiting)n.append(btn('道别',()=>{meeting=null;world.gather([]);interaction()},'','back'))
  n.hidden=!n.childElementCount
 }
 function visit(i){
@@ -254,7 +264,7 @@ const ctx={
  station:id=>station(ctx,id),
  open,first,repaint,pop,dismiss,request,post,setting,visit,roomOpen,building,
  talkRequest,dialogue:()=>dialog,talk:id=>dialog.open(id),bring:(id,n)=>dialog.bring(id,n),canTalk:()=>dialog?.enabled,sync:async()=>data(await request('state')),
- messages:()=>messages(state),interaction,titles,council,agendaId:()=>world?.agendaId
+ messages:()=>messages(state),interaction,invite,titles,council,agendaId:()=>world?.agendaId
 }
 function clock(){
  const d=new Date(),m=climate(state.settings,d)

@@ -28,7 +28,7 @@ export async function setupPlaza({state,post,step}){
  const projectId=post('project',{action:'create',name:'照片里的海浪',goal:'让学生自己发现两幅图的不同。',lead:'fande',team,due:''}).id
  return {id,team,projectId,context}
 }
-export async function checkPlaza({sample,state,post,step,calls,requests,q,id,btn,click,sheet,say,panel,pause,watch,shot}){
+export async function checkPlaza({sample,state,step,calls,requests,q,id,btn,click,sheet,say,panel,pause,watch,shot}){
  const guest=q('[data-plaza-guest="'+sample.id+'"]')
  const goodbye=btn('interaction','道别')
  const fande=q('#labels .person').filter({hasText:'范德'})
@@ -61,10 +61,25 @@ export async function checkPlaza({sample,state,post,step,calls,requests,q,id,btn
  await pause('04-见面',1000)
  onlyLocal()
  const {team,projectId,context}=sample
- step('同一个本机千问依次完成两个岗位的观察意见')
- const jobId=submit(post,{title:'从两张海浪照片开始上课',owner:team[0],team,context,
-  goal:'还没上课。只交一句，限 60 字。不推测原因。\n@范德：给同学们一句课堂开场，问他们水线相对石头的位置有什么变化。只提一个问题。\n@阿榆：给教师一句课上能用的观察标准，提醒老师记录学生是否主动提问。以“记录学生是否”开头，控制在二十字内，不举例，不填写结果。',
-  projectId,projectUpdated:state().projects.find(p=>p.id===projectId).updated})
+ step('在广场当面交代，检查分工和共享的部分')
+ await click(btn('interaction','当面交代'));await panel('plazaBrief')
+ const memo=id('sheet').getByRole('textbox',{name:'给在场伙伴的口信'})
+ await memo.fill('备一节海边自然课。'+context+'每人只交一句，不推测原因。')
+ await watch(820)
+ await memo.pressSequentially('范德写一句课堂开场，用问句请同学们比较水线和石头的位置。只提一个问题，不许说出答案。阿榆给教师一句观察标准，以“记录学生是否”开头，观察学生能否主动提问。不举例，不填写结果。',{delay:45})
+ await pause('04a-当面交代')
+ await sheet('看分工');await panel('preview')
+ assert.equal(await q('.plazaPart').count(),2)
+ assert.ok((await id('sheet').innerText()).includes('照片里的海浪'))
+ assert.ok((await id('sheet').innerText()).includes('水线'))
+ assert.equal(state().jobs.length,1)
+ onlyLocal()
+ await pause('04b-分开看',2500)
+ step('确认发送，同一个本机千问依次完成两个岗位的观察意见')
+ await sheet('确认发送 2 次')
+ await id('panel').waitFor({state:'hidden'})
+ const jobId=state().jobs.find(j=>!j.trial)?.id
+ assert.ok(jobId)
  await fande.filter({hasText:'忙碌'}).waitFor()
  await guest.filter({hasText:'候场'}).waitFor()
  step('广场看见范德动笔，阿榆候场')
@@ -107,6 +122,8 @@ export async function checkPlaza({sample,state,post,step,calls,requests,q,id,btn
  assert.deepEqual(state().settings.team,['hermes'])
  assert.deepEqual(state().projects.find(p=>p.id===projectId).tasks,[jobId])
  assert.equal(requests.filter(s=>s.startsWith('/api/island-talk')).length,0)
+ assert.equal(requests.filter(s=>s==='/api/preview').length,1)
+ assert.equal(requests.filter(s=>s==='/api/submit').length,1)
  step('通过 · 临时会面已结束，项目保留一份正式委托等人验收')
  return {assignments:1,trials:1,roles:2,channels:1,dialogues:0,drafts:1}
 }

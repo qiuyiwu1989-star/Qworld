@@ -1,4 +1,5 @@
 import {dictate} from './dictate.js'
+import {plazaReview} from './plaza-brief.js'
 import {markButton} from '../projects/worktable.js'
 import {pairDetail} from './comparison.js'
 import {retestNotes} from './practice.js'
@@ -46,7 +47,9 @@ function previewButton(c,a,caption){
   c.open('preview',{preview,payload,origin:a})
  },'arrow')
 }
-function preview(c,{preview:v,payload:b,origin,fromIsland=false}){
+function preview(c,params){
+ if(params.plaza)return plazaReview(c,params)
+ const {preview:v,payload:b,origin,fromIsland=false}=params
  const s=c.state(),local=b.provider==='local'
  c.render(local?'确认这份委托':'检查发送内容',row(tag(providerName[b.provider]),tag(local?'本机完成':v.prompts.length+' 次模型调用','warm')),
  v.demo&&wrap('callout',el('b','演练委托'),note('这份示例和后续稿不计入正式交付和组织协作。选用文字通道仍会实际调用模型。'),

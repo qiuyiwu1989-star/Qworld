@@ -558,7 +558,7 @@ export function createConversation(c){
     choices.prepend(action(all,()=>leave(()=>query.kind==='member'?c.first('onDuty',{id:query.id}):c.first('activity',{kind:query.kind})),'people'))
     if(query.kind==='member'&&indexOf(query.id)<0&&!c.flat()&&c.world())choices.prepend(action('约到广场',()=>{
      if(!activity(c.state()).members.has(query.id)){say('这位伙伴已离岗。');return}
-     leave(()=>{c.world()?.gather([query.id],true);c.interaction()})
+     leave(()=>c.invite([query.id]))
     },'path'))
    }
    const mark=choices.querySelector('[data-no-work]')
