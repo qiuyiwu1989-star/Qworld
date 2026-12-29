@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "title": "小岛验收题库",
   "baseline": "b8f7d22",
-  "current": "工作区 3a002004de",
+  "current": "工作区 6d85461fd2",
   "scope": "固定合成材料，逐题运行本机工具和内存委托。两版共用当前书架，比较检索调用逻辑。只有本版可测的题目单列，不计入两版得分。",
   "approval": "本轮拟定的合成题，待本人确认。",
   "rerun": "node src/eval/run.mjs",
@@ -559,7 +559,7 @@
       "src/projects/continuity.js"
     ],
     "baselineHash": "cb403fd9ab5a55d749872cce1cf3b959ed055ddb2fe846cdb513a38e20b69094",
-    "currentHash": "3a002004de2940bb47c4e26442d7b537b06cc86e268bcfd19e429b3da731181a",
+    "currentHash": "6d85461fd2ba97221f1ee37422a87d76264aefa3e78a67ec0cbd196c963a7246",
     "sharedShelf": "src/library/index.js",
     "shelfHash": "0612f98ff7f5629767bb1835d59de84a0687024218ac752a53c1516700d8b3a1",
     "suiteHash": "288422051b713a2cb8e8b3f43abc56a903ae2fc9e249b14f855e1e0c8c40c721"

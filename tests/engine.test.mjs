@@ -23,6 +23,57 @@ const order=(id='research')=>{
  const a=skill(id);return {type:'task',owner:a.lead,team:a.team,skill:id,title:a.example,goal:a.goal,context:a.sample||'',provider:'local'}
 }
 const chat={owner:'fande',title:'用一句话说明如何提问',type:'chat',provider:'codex'}
+const group={type:'task',skill:'write',title:'两张照片',provider:'codex',owner:'fande',team:['fande','hermes'],
+ goal:'各写一句\n@范德：面向孩子的开场白\n＠小邱: 给老师的观察记录',context:'共享材料\n@范德：石头边的水线'}
+test('点名分工的预览与实际输入一致。公共材料照录，各岗只收到自己的分工，交稿可分别查证',async t=>{
+ const sent=[]
+ const {post,job,close}=config({model:async(_provider,prompt)=>{
+  sent.push(prompt)
+  return {text:sent.length===1?'第一步交回的原文':'第二步的独立记录'}
+ }})
+ t.after(close)
+ const {key,prompts}=post('preview',group)
+ assert.deepEqual(prompts.map(x=>x.actor),group.team)
+ const [a,b]=prompts.map(x=>x.prompt)
+ for(const input of [a,b]){
+  assert.match(input,/各写一句/)
+  assert.ok(input.includes(group.context))
+ }
+ assert.match(a,/面向孩子的开场白/)
+ assert.doesNotMatch(a,/给老师的观察记录/)
+ assert.match(b,/给老师的观察记录/)
+ assert.doesNotMatch(b,/面向孩子的开场白/)
+ const {id}=post('submit',{...group,confirmation:key})
+ await until(()=>job(id).status==='ready')
+ assert.deepEqual(sent,[a,b])
+ const v=latest(job(id))
+ assert.equal(v.brief.goal,group.goal)
+ assert.deepEqual(v.steps.map(x=>x.actor),group.team)
+ assert.ok(!sent[1].includes(v.steps[0].output))
+ assert.ok(v.steps.every(step=>v.output.includes(step.output)))
+})
+test('分工不明时停在发送前。普通需求、单人、圆桌仍按各自的约定工作',t=>{
+ const {post,store,close}=config()
+ t.after(close)
+ for(const [goal,why] of [
+  ['@范德：只写开场',/没有分工/],['@范德：开场\n@小丘：提问',/名字/],
+  [group.goal+'\n@范德：另写一份',/同一行/],['@范德：开场\n@小邱：',/写下/],
+  ['@范德：开场\n@小邱 忘了标点',/冒号/]
+ ])assert.throws(()=>post('preview',{...group,goal}),why)
+ const free=post('preview',{...group,goal:'范德开场，小邱记录'}).prompts
+ for(const p of free){
+  assert.match(p.prompt,/范德开场，小邱记录/)
+  assert.match(p.prompt,/不要代其他成员作答/)
+ }
+ const round=post('preview',{...group,type:'round',skill:'round'}).prompts
+ const solo=post('preview',{...group,team:['fande']}).prompts
+ for(const p of [...round,...solo]){
+  assert.ok(p.prompt.includes(group.goal))
+  assert.doesNotMatch(p.prompt,/本次只交付这一项/)
+ }
+ assert.deepEqual(store.state.jobs,[])
+ assert.equal(store.calls,0)
+})
 function send(post,b){
  const {key}=post('preview',b)
  return post('submit',{...b,confirmation:key})
