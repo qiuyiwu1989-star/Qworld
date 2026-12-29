@@ -6,6 +6,7 @@ import {createVoyage} from '../voyage/voyage.js'
 import {createRooms} from '../rooms/rooms.js'
 import {roster,rooms,palette,active,latest} from '../shared/catalog.js'
 import {bot} from './town-bot.js'
+import {isWorkJob,workProps} from './work-props.js'
 import {welcomeHosts} from './harbour-hosts.js'
 import {traveller} from './traveller.js'
 import {navigation,distance,travel,turn,placeMarks} from './navigation.js'
@@ -94,7 +95,7 @@ export function createWorld({canvas,labels,emit,snapshot}){
   b.dataset.resident=id
   b.onpointerdown=e=>{if(e.button===0)b.setPointerCapture?.(e.pointerId)}
   const state=document.createElement('span');b.append(state)
-  return {m,b,id,i,state,line:tether(paths,id,palette[i]),walk:0,track:[],heading:{value:0},goal:null,arrived:false}
+  return {m,b,id,i,state,props:workProps(m,id),line:tether(paths,id,palette[i]),walk:0,track:[],heading:{value:0},goal:null,arrived:false}
  })
  const home=label(labels,'我的家',()=>goBuilding(6),'place')
  const boat=label(labels,'出海',()=>sail(),'place')
@@ -155,7 +156,9 @@ export function createWorld({canvas,labels,emit,snapshot}){
    island.decor?.(options.decor);optKey=JSON.stringify(options)
    if(room&&indoor!==sea)enter(room);else if(room)sea.update?.(options)
   }
-  work=characters.map(({id})=>responsibility(s,id))
+  const live={jobs:s.jobs.filter(isWorkJob)}
+  work=characters.map(({id})=>responsibility(live,id))
+  for(const {i,props} of characters)props.set(work[i])
   showWork()
  }
  // A conversation is never inserted as a fake journal job. Its temporary
@@ -443,9 +446,11 @@ export function createWorld({canvas,labels,emit,snapshot}){
  }
  function moveResidents(dt){
   let closest=1.95,nearest=-1
+  const unit=height*lens/(2*Math.max(11.85,14.3*height/w))
   for(const a of characters){
    const {i,m}=a,p=m.position
    if(dialogue?.target===a){
+    a.props.hold(t,0,true)
     dialogue.rest(dt,t,muted,busy[i])
     if(distance(p,h)<closest){closest=distance(p,h);nearest=i}
     continue
@@ -477,13 +482,18 @@ export function createWorld({canvas,labels,emit,snapshot}){
     }
     if(dist<(follow?1.18:.04)){a.track=[];a.goal=null}
     if(!a.track.length){
-     a.heading.value=meeting?Math.atan2(-p.x,center.z-p.z):follow?Math.atan2(h.x-p.x,h.z-p.z):busy[i]?Math.atan2(island.houses[i].x-p.x,island.houses[i].z-p.z):.22*sin(i+t*.4)
+     const facing=Math.atan2(-p.x,center.z-p.z)
+     a.heading.value=meeting?facing:follow?Math.atan2(h.x-p.x,h.z-p.z):a.props.kind?facing*.29:
+      busy[i]?Math.atan2(island.houses[i].x-p.x,island.houses[i].z-p.z):.22*sin(i+t*.4)
     }
    }
    let step=travel(p,a.track,dt*(follow?5.75:meeting?2.65:2.35),a.heading)
    a.walk+=((step>.001?1:0)-a.walk)*(1-Math.exp(-14*dt))
    m.rotation.y=turn(m.rotation.y,a.heading.value,dt);p.y=island.groundY(p)
-   m.userData.tick(t,muted?0:a.walk,busy[i]&&!watching&&a.walk<.02,direct===a&&!muted?1:0)
+   const scale=mode==='first'?height/(2*Math.tan(eyes.fov*PI/360)*Math.max(1,distance(p,h))):unit
+   const away=watching||follow||meeting||a.walk>=.02||a.id===speaking||dialogue?.visible
+   const held=a.props.hold(t,scale,away,muted)
+   m.userData.tick(t,muted?0:a.walk,busy[i]&&!watching&&a.walk<.02,direct===a&&!muted?1:0,held)
    if(distance(p,h)<closest){closest=distance(p,h);nearest=i}
   }
   if(near!==nearest){near=nearest;emit('near',near)}
@@ -676,6 +686,7 @@ export function createWorld({canvas,labels,emit,snapshot}){
  function stop(){
   stopped=true;cancelAnimationFrame(handle);observer.disconnect();removeEventListener('keydown',keydown)
   canvas.removeEventListener('touchend',finishTouch)
+  for(const a of characters)a.props.dispose()
   setParty([]);dialogue?.dispose();indoor.dispose();island.dispose();renderer.dispose();labels.replaceChildren()
  }
  canvas.addEventListener('webglcontextlost',()=>{stop();emit('fallback')},{once:true})

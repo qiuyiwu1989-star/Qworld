@@ -170,7 +170,7 @@ export function bot(parent,index=0){
     bake(shoulder);bake(fore);bake(leg)
   }
   bake(eyes);bake(head);bake(body)
-  function tick(t,walking=false,working=false,greet=0){
+  function tick(t,walking=false,working=false,greet=0,held=null){
     const phase=t+index*.793, stride=t*9.4+index, wave=Math.sin(stride)
     const blend=(walk,idle)=>idle+(walk-idle)*Number(walking)
     const bob=blend(.032*Math.abs(wave),.009*Math.sin(phase*2.31))
@@ -180,6 +180,13 @@ export function bot(parent,index=0){
     head.rotation.x=blend(.04*Math.sin(stride*2),working?.099+.041*Math.sin(phase*3.73):.036*Math.sin(phase*1.18))
     head.rotation.y=(blend(.028,working?.077:.116))*Math.sin(phase*1.31)
     head.rotation.z=.029*Math.sin(phase*1.71)
+    // A two-handed grip follows the same chest pivot as the shoulders. The
+    // tool stays on the resident root so it need not be baked into the suit.
+    if(held){
+      held.position.set(0,.162,.471).applyQuaternion(body.quaternion).add(body.position)
+      held.quaternion.copy(body.quaternion)
+      if(working)head.rotation.x+=.059
+    }
     const blink=phase%(3.68+.106*index)
     eyes.scale.y=1-.942*Math.max(0,1-Math.abs(blink-2.14)/.095)
     for(let i=0;i<2;i++){
@@ -189,6 +196,11 @@ export function bot(parent,index=0){
       shoulder.rotation.z=blend(.13*j,working?-.134*j:.12*j)
       shoulder.rotation.x=blend(-.44*j*wave-.069,working?-1.26+.16*j*Math.sin(t*10.7+index):-.127+.055*j*Math.sin(phase*1.7))
       fore.rotation.x=blend(-.31,working?-.51-.115*j*Math.sin(t*10.7+index):-.348)
+      if(held){
+        shoulder.rotation.z=-.098*j
+        shoulder.rotation.x=-1.076+(working?.041*j*Math.sin(phase*3.27):0)
+        fore.rotation.x=-.569
+      }
       if(i===1&&greet>0){
         shoulder.rotation.z+=greet*(1.99+.16*Math.sin(t*6))
         shoulder.rotation.x-=.32*greet
