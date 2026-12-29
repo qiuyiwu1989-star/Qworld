@@ -271,22 +271,38 @@ function clock(){
  $('time').textContent=d.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})
  $('climate').firstChild.replaceChildren(icon(m.night?'moon':'sun'))
 }
-let revisionTimer
+let revisionTimer,revisionRead,suspended=false
+function pauseRefresh(){
+ suspended=true
+ clearTimeout(revisionTimer)
+ revisionRead?.abort()
+}
+function resumeRefresh(){
+ if(document.hidden)return
+ suspended=false
+ refresh()
+}
 async function refresh(){
  clearTimeout(revisionTimer)
- if(!state||refreshing||document.hidden)return
+ if(!state||refreshing||document.hidden||suspended)return
  refreshing=true
+ revisionRead=new AbortController()
+ const {signal}=revisionRead
  const started=performance.now(),after=state.revision
  let changed=false
  try{
-  const ver=await request('revision?after='+after)
+  const ver=await request('revision?after='+after,null,{signal})
   changed=ver.revision>after
-  if(document.hidden)return
+  // A notification can arrive just before this window's own action
+  // response, or during reload. Coalesce it before reading the journal.
+  if(changed)await new Promise(resolve=>setTimeout(resolve,45))
+  if(signal.aborted||document.hidden)return
   if(!connection){say('风铃岛已重新连接');connection=true}
   const newDay=!!ver.day&&ver.day!==lastDay
   const checking=state.providers.some(p=>p.checking)
   if(!checking&&!newDay&&ver.revision<=state.revision&&ver.queueFault===state.queueFault)return
-  const fresh=await request('state')
+  const fresh=await request('state',null,{signal})
+  if(signal.aborted||document.hidden)return
   const settled=checking&&!fresh.providers.some(p=>p.checking)
   if(!settled&&!newDay&&fresh.revision<=state.revision&&fresh.queueFault===state.queueFault)return
   lastDay=ver.day||dayKey()
@@ -299,13 +315,13 @@ async function refresh(){
     waitingForEdit=current;$('updates').hidden=false
    }else repaint()
   }
- }catch(e){if(connection){say('岛屿服务已断开，请重新启动懿世界。',true);connection=false}}
+ }catch(e){if(!signal.aborted&&connection){say('岛屿服务已断开，请重新启动懿世界。',true);connection=false}}
  finally{
-  refreshing=false
+  refreshing=false;revisionRead=null
   // Fast handoffs can finish between fixed polls. Wake on a committed
   // revision and coalesce a burst, retaining the previous idle request rate.
-  const delay=!connection?1350:changed?55:Math.max(50,1350-(performance.now()-started))
-  if(!document.hidden)revisionTimer=setTimeout(refresh,delay)
+  const delay=signal.aborted?0:!connection?1350:changed?25:Math.max(50,1350-(performance.now()-started))
+  if(!suspended&&!document.hidden)revisionTimer=setTimeout(refresh,delay)
  }
 }
 async function init(){
@@ -366,7 +382,9 @@ async function init(){
  },true)
  refresh()
  setInterval(()=>{clock();world?.config(state)},30000)
- document.addEventListener('visibilitychange',refresh)
+ document.addEventListener('visibilitychange',()=>document.hidden?pauseRefresh():resumeRefresh())
+ addEventListener('pagehide',pauseRefresh)
+ addEventListener('pageshow',e=>{if(e.persisted)resumeRefresh()})
  try{
   world=createWorld({canvas:$('scene'),labels:$('labels'),emit:event,snapshot:state})
  }catch(e){console.warn('3D unavailable',e.message);event('fallback')}
