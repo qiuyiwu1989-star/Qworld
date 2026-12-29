@@ -135,11 +135,18 @@ export function createWorld({canvas,labels,emit,snapshot}){
    b.style.rowGap=narrow?'1px':''
    state.style.cssText=narrow?'grid-column:1/-1;justify-self:center;font-size:10px;line-height:12px;padding:1px 3px':''
   }
-  renderer.setPixelRatio(pixelRatio)
-  renderer.setSize(w,height,false);indoor.resize()
+  renderer.setDrawingBufferSize(w,height,pixelRatio);indoor.resize()
   eyes.aspect=w/height;eyes.updateProjectionMatrix()
+  return true
  }
- const observer=new ResizeObserver(resize);observer.observe(canvas);resize()
+ // A resize clears the WebGL buffer. Redraw the current pose before
+ // paint without advancing the simulation or starting a second loop.
+ const observer=new ResizeObserver(()=>{
+  if(stopped||!started||document.hidden)return
+  try{if(resize())draw(0)}
+  catch(e){console.error(e.message);stop();emit('fallback')}
+ })
+ observer.observe(canvas);resize()
  function config(s){
   snapshot=s
   if(plaza.visitors.length)setParty(party,true)
@@ -674,8 +681,13 @@ export function createWorld({canvas,labels,emit,snapshot}){
    // project one frame into the previous CSS viewport.
    resize()
    if(!room){if(!dialogue?.target)movePlayer(dt);moveResidents(dt)}
+   draw(dt)
+   if(!started){started=true;emit('ready')}
+  }catch(e){console.error(e.message);stop();emit('fallback')}
+ }
+ function draw(dt){
    if(room){
-    if(indoor===sea&&keys.size){
+    if(dt&&indoor===sea&&keys.size){
      const bit=(a,b)=>Number(keys.has(a)||keys.has(b))
      sea.steer(bit('w','arrowup')-bit('s','arrowdown'),bit('d','arrowright')-bit('a','arrowleft'),dt)
     }
@@ -687,8 +699,6 @@ export function createWorld({canvas,labels,emit,snapshot}){
     else renderer.render(world,cam)
    }
    showMarks(dt)
-   if(!started){started=true;emit('ready')}
-  }catch(e){console.error(e.message);stop();emit('fallback')}
  }
  function stop(){
   stopped=true;cancelAnimationFrame(handle);observer.disconnect();removeEventListener('keydown',keydown)
