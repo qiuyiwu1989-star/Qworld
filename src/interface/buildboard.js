@@ -1,5 +1,5 @@
 import {btn,copy,disclose,download,el,external,field,input,line,link,note,p,primary,row,say,select,short,tab,tag,time,title,wrap} from './dom.js'
-import {dayKey,statuses,names} from '../shared/catalog.js'
+import {dayKey,statuses,names,roster} from '../shared/catalog.js'
 
 let cached
 const plan=async c=>cached??=await c.request('plan')
@@ -68,7 +68,7 @@ async function buildboard(c,a){
    const other=(engine?source:source.qworld)?.items.find(t=>t.id.toLowerCase()===q)
    preview.append(p('这条路线暂时没有符合条件的任务。'),link('清除筛选',()=>switchTrack(engine)))
    if(other)preview.append(line(other.id+' · '+other.name,'在另一条路线查看',()=>open(other.id)))
-   else if(!engine&&source.qworld&&['qworld','世界生成引擎'].includes(q))preview.append(link('查看 Qworld 路线',()=>switchTrack(true)))
+   else if(!engine&&source.qworld&&['qworld','世界生成引擎'].includes(q))preview.append(link('查看造岛路线',()=>switchTrack(true)))
   }
   if(rows.length>limit)preview.append(btn('再看十项',()=>{a.limit=limit+10;paint()}))
  }
@@ -76,11 +76,12 @@ async function buildboard(c,a){
  const valid=data.counts.find(([key])=>key==='已验证')[1]
  const first=counts.tried?data.items.find(t=>latest(s,t.id)?.mark==='fix')||data.items.find(t=>!latest(s,t.id)):data.items[engine?0:5]
  c.render('建设手帐',
- source.qworld&&row(tab('懿世界 · '+source.items.length+' 项',!engine,()=>switchTrack(false)),tab('Qworld · '+source.qworld.items.length+' 项',engine,()=>switchTrack(true))),
+ source.qworld&&row(tab('协作 · '+source.items.length+' 项',!engine,()=>switchTrack(false)),tab('造岛 · '+source.qworld.items.length+' 项',engine,()=>switchTrack(true))),
  engine&&title('世界生成引擎'),
  row(tag('开发验证 '+valid+' / '+data.items.length),tag('我试过 '+counts.tried+' 项'),counts.fix>0&&tag('还要改 '+counts.fix+' 项','warm')),
  note((engine?'计划更新于 ':'开发核验于 ')+data.time+'。你的意见另存本机，不会改写验证状态。'),
- engine&&disclose('Qworld 怎样和懿世界一起建设？',p(data.overview),note(data.gates)),
+ source.fieldwork&&line('从风铃岛走到伙伴桌前','Qworld · 在岛上试试这八件事',()=>c.open('fieldwork'),'next','path'),
+ engine&&disclose('如何试建和扩建？',p(data.overview),note(data.gates)),
  first&&line((counts.fix?'再看一次':engine?'下一项':'可以从这里试')+' · '+first.name,first.entry,()=>open(first.id),'next','flag'),
  row(engine?btn('我的群岛',()=>c.open('atlas')):btn('首周体验',()=>c.open('firstWeek')),external('完整计划',engine?'/plan#qworld':'/plan'),counts.tried&&link('导出试用记录',()=>exportNotes(s,data,engine))),
  input(a.q,'找任务、岗位、关键词或自己的意见',v=>{a.q=v;a.limit=10;paint()},0,100),
@@ -176,4 +177,16 @@ async function improvement(c,a){
  row(primary('拟成本机评审委托',start,'paper'),btn('下载这一份改进单',exportOne,'secondary','download')),
  note('默认用本机规则检查材料，Claude 岗整理需求，Kimi 岗复核。本页不会发出工单或修改程序。选择模型时还要单独核对和发送。'))
 }
-export const buildViews={buildboard,planStep,firstWeek,improvement}
+async function fieldwork(c){
+ const source=await plan(c)
+ if(!c.visible())return
+ const show=kind=>c.open('activity',{kind})
+ const actions={
+  P0:()=>c.open('more'),P1:()=>show('people'),P2:()=>show('all'),P3:()=>c.visit(roster.findIndex(r=>r.id==='fande')),
+  P4:()=>c.open('bookmarks'),P5:()=>show('news'),P6:()=>show('people'),P7:()=>c.open('projects')
+ }
+ c.render('从风铃岛走到伙伴桌前',note('按你感兴趣的顺序试。点这里的入口不会派工，也不会替你登记试用成绩。'),
+  ...source.fieldwork.map(([id,name,tryIt,rule,label])=>wrap('savedPage',title(id+' · '+name),p(tryIt),note(rule),btn(label,actions[id],'secondary','path'))),
+  link('回到建设手帐',c.pop))
+}
+export const buildViews={buildboard,planStep,firstWeek,improvement,fieldwork}

@@ -35,6 +35,9 @@ assert.equal(items.length,64)
 // Qworld route can use original dependencies but does not change their targets.
 const qworld=JSON.parse(read('src/plan/qworld.json'))
 const words=v=>typeof v==='string'&&v.trim()
+const fieldwork=JSON.parse(read('src/plan/fieldwork.json'))
+assert.equal(fieldwork.length,8,'在岛上做事需提供八个入口')
+for(const [i,entry] of fieldwork.entries())assert(entry.length===5&&entry.every(words)&&entry[0]==='P'+i,'在岛上做事缺少 P'+i)
 for(const key of ['overview','time','gates'])assert(words(qworld[key]),'缺少 Qworld 说明 '+key)
 for(const name of ['phases','metrics']){
  assert(Array.isArray(qworld[name])&&qworld[name].length,'缺少 Qworld '+name)
@@ -73,9 +76,11 @@ function countsFor(rows){
 }
 const counts=countsFor(items)
 qworld.counts=countsFor(qworld.items)
-const data={items,phases,metrics,counts,weekly,time,overview,gates,qworld}
+const data={items,phases,metrics,counts,weekly,time,overview,gates,qworld,fieldwork}
 const summary=values=>values.map(([k,v])=>k+' '+v).join('　')
-const md=['# 懿世界 · 建设计划',overview,'原计划 64 项　·　[Qworld 世界生成引擎 7 项](#qworld)　·　两条路线分别计数。','原计划快照 '+time+'（北京时间）','## 首项验收',gates,priorities,summary(counts)]
+const md=['# 懿世界 Qworld · 建设计划',overview,'协作 64 项　·　[造岛 7 项](#qworld)　·　两条路线分别计数。','原计划快照 '+time+'（北京时间）',
+ '## 从风铃岛走到伙伴桌前','在「手帐 → 建设手帐」中试试这八个入口。它们贯穿两条路线，不重复计入开发进度。',
+ ...fieldwork.map(([id,name,tryIt,rule])=>'### '+id+'　'+name+'\n\n'+tryIt+'\n\n'+rule),'## 首项验收',gates,priorities,summary(counts)]
 md.push(criteria,'## 接下来优先做什么',...items.filter(t=>t.state!=='已验证').map(t=>'**'+t.id+'　'+t.name+'　·　'+t.state+'**　'+t.entry),'## 第一周试用清单','以下是建议的日程，没有设置自动派单、消息或定时提醒。',...weekly.map(([d,t,n,m,e])=>'### '+d+'　'+t+'　'+n+'\n\n'+m+'\n\n**留下的证据**　'+e))
 function outline(track,level,heading){
  for(const [i,[name,date,goal]] of track.phases.entries()){
@@ -92,7 +97,7 @@ mkdirSync('dist',{recursive:true})
 write('dist/plan-data.json',JSON.stringify(data))
 const cover=read('src/interface/assets/fallback.webp').toString('base64')
 const page=`<!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>懿世界 · 90 天建设计划</title><style>${read('src/plan/page.css')}</style>
+<title>懿世界 Qworld · 90 天建设计划</title><style>${read('src/plan/page.css')}</style>
 <body><main>
 <header>
  <div class="hero">
@@ -100,14 +105,15 @@ const page=`<!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name=vie
   <img width="1280" height="820" src="data:image/webp;base64,${cover}" alt="风铃岛实景，六位常住居民围绕广场和红枫书屋">
  </div>
  <div id="tracks" role="group" aria-label="并行建设路线">
-  <a href="#original"><b>懿世界 · 应用与协作</b><span></span></a>
-  <a href="#qworld"><b>Qworld · 世界生成引擎</b><span></span></a>
+  <a href="#original"><b>应用与协作</b><span></span></a>
+  <a href="#qworld"><b>造岛与扩建</b><span></span></a>
  </div>
  <div class="summary"><b></b><a href="#next">还缺哪几步 ↓</a></div>
  <section id="counts" aria-label="按进度筛选"></section>
  <section id="route" aria-label="按阶段筛选"></section><p class="sub">${criteria}</p>
 </header>
 <details id="next"><summary>接下来优先做什么</summary><p>这里列出本路线尚未完成验证的任务。点标题看具体做法。</p><div id="needs"></div></details>
+<details id="fieldwork"><summary>从风铃岛走到伙伴桌前　·　八个体验入口</summary><p>在「手帐 → 建设手帐」中试试这八个入口。它们贯穿两条路线，不重复计入开发进度。</p></details>
 <details id="week"><summary>第一周试用清单　·　每天做一件事</summary><p>这是建议的日程。没有设置自动派单、消息或定时提醒。</p></details>
 <details id="rules"><summary>排期、分工与验收规则</summary><p>${overview}</p><p>${priorities}</p><blockquote><b>第一项验收</b><br><span></span></blockquote></details>
 <nav><input placeholder="搜任务、编号、岗位或目标…" aria-label="搜索"><select aria-label="阶段"></select><select aria-label="进度"></select><select aria-label="优先级"></select><select aria-label="方向"></select><button id="clear">重置</button><a href="#metrics">目标口径 ↓</a></nav>

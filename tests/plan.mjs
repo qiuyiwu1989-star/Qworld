@@ -77,6 +77,9 @@ try{
   // The parallel route works both from Finder and the loopback app. Check
   // cold links, filters, old-plan dependencies and a mixed navigation stack.
   await p.locator('#tracks a[href="#qworld"]').click()
+  await p.locator('#fieldwork summary').click()
+  assert.equal(await p.locator('#fieldwork article').count(),8)
+  await p.locator('#fieldwork summary').click()
   await p.locator('#task-Q07').waitFor()
   assert.equal(await rows.count(),7)
   assert.equal(await p.locator('#week').isVisible(),false)
@@ -211,10 +214,13 @@ try{
  await p.reload();await p.locator('#flat').waitFor()
  await open()
  const pick=async()=>{
-  await tap('Qworld · 7 项')
+  await tap('造岛 · 7 项')
   await b.getByText('世界生成引擎',{exact:true}).waitFor()
  }
  await pick()
+ await tap('从风铃岛走到伙伴桌前')
+ assert.equal(await b.locator('.savedPage').count(),8)
+ await tap('回到建设手帐')
  assert.equal(await b.getByText('我试过 0 项',{exact:true}).count(),1)
  assert.equal(await b.locator('a[href="/plan#qworld"]').count(),1)
  await b.locator('input').fill('Qworld')
@@ -241,7 +247,7 @@ try{
  const notes=readFileSync(await(await engineNotes).path(),'utf8')
  assert.match(notes,/只在引擎路线导出/)
  assert.ok(!notes.includes('原始试用意见和私人备注'))
- await tap('懿世界 · 64 项')
+ await tap('协作 · 64 项')
  await b.getByText('首周体验').waitFor()
  const originalNotes=p.waitForEvent('download')
  await tap('导出试用记录')

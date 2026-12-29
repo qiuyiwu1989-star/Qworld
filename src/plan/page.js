@@ -8,6 +8,11 @@ function options(sel,all,names){
  for(const name of names)sel.add(new Option(name,name))
  sel.onchange=paint
 }
+for(const [id,name,tryIt,rule] of data.fieldwork){
+ const wrap=el('article','')
+ wrap.append(el('h3',id+'　'+name),el('p',tryIt),el('aside',rule))
+ $('#fieldwork').append(wrap)
+}
 for(const [day,date,name,action,goal] of data.weekly){
  const wrap=el('article','')
  wrap.append(el('h3',day+'　'+date+'　'+name),el('p',action),el('aside',goal))
@@ -31,7 +36,7 @@ function choose(track){
   if(track===tracks[i])a.setAttribute('aria-current','true')
   else a.removeAttribute('aria-current')
  }
- $('#stamp').textContent='懿世界　/　'+(engine?'Qworld':'风铃岛')+'　　'+track.time+' · 北京时间'
+ $('#stamp').textContent='懿世界 Qworld　/　'+(engine?'造岛':'协作')+'　　'+track.time+' · 北京时间'
  $('#intro').textContent=engine?track.overview:'从风铃岛和三座邻岛出发。先和一位伙伴做成一件事，再让整个小队学会接力。'
  $('.start').href=engine?'#task-Q01':'#task-06'
  $('.start').textContent=engine?'看看怎样扩建　↗':'从第一份委托开始　↗'
@@ -101,7 +106,7 @@ function paint(){
    ref.href='#task-'+other.item.id
    wrap.append(ref)
   }else if(current===data&&['qworld','世界生成引擎'].includes(q)){
-   const ref=el('a','查看 Qworld 并行计划　↗')
+   const ref=el('a','查看造岛计划　↗')
    ref.href='#qworld';wrap.append(ref)
   }
  }

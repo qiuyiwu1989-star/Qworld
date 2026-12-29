@@ -28,6 +28,8 @@ test('建设手帐 · Qworld 计划与原路线可重复生成，错误任务不
  assert.deepEqual(data.qworld.items,pristine.items)
  assert.equal(data.counts.reduce((sum,[,n])=>sum+n,0),64)
  assert.equal(data.qworld.counts.reduce((sum,[,n])=>sum+n,0),7)
+ assert.deepEqual(data.fieldwork.map(x=>x[0]),Array.from({length:8},(_,i)=>'P'+i))
+ for(const entry of data.fieldwork)assert.ok(readFileSync(file('建设计划.md'),'utf8').includes(entry[1]))
  for(const [prop,value,pattern] of [
   ['id','65',/Q01 至 Q07/],
   ['id','Q02',/Q01 至 Q07/],

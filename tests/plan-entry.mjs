@@ -277,7 +277,7 @@ try{
   }
  }
  if(client==='webkit')await page.setViewportSize({width:320,height:744})
- await button('Qworld · 7 项').click()
+ await button('造岛 · 7 项').click()
  await words('世界生成引擎').waitFor()
  for(const item of plan.qworld.items){
   step=item.id+' '+item.name
@@ -305,7 +305,7 @@ try{
   assert.equal(await page.locator('#title').innerText(),heading)
   await back('buildboard')
   await words('世界生成引擎').waitFor()
-  assert.equal(await button('Qworld · 7 项').getAttribute('aria-pressed'),'true')
+  assert.equal(await button('造岛 · 7 项').getAttribute('aria-pressed'),'true')
   assert.equal(await sheet.getByPlaceholder('找任务、岗位、关键词或自己的意见').inputValue(),item.id.toLowerCase())
   assert.ok(await sheet.evaluate(n=>n.scrollWidth<=n.clientWidth+2),'路线筛选超宽 '+item.id)
   log(step+' → 我的群岛 → 原项')
