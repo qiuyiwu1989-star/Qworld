@@ -222,6 +222,7 @@ details{border-block-end:1px solid var(--line);padding:10px 0}summary{font-size:
 .plazaFaces,.plazaActions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .plazaName{font-size:14px;gap:4px;padding:3px 10px 3px 4px;min-height:36px;border-radius:19px;background:#f0eedb;color:var(--pine);overflow-wrap:anywhere}
 .plazaName img{width:30px;height:30px;object-fit:contain}
+.plazaName small{color:var(--pine);font-size:12px;padding-inline-start:5px;font-variant-numeric:tabular-nums}
 .plazaName svg{color:#8e4626;margin:0 3px 0 7px}
 .plazaLetter textarea{font-size:16px;margin:10px 0;background:#fffef9;border-radius:16px;min-height:74px}
 .plazaActions>div{flex:1;min-width:min(130px,100%)}

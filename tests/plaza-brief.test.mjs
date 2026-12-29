@@ -53,3 +53,20 @@ test('个人分工里的多行引语不会变成另一人的公共材料',()=>{
  assert.match(taskPrompt(s,job,fande.id,[],[]),/只给这一岗/)
  assert.doesNotMatch(taskPrompt(s,job,guest.id,[],[]),/只给这一岗/)
 })
+test('语音漏断句也按可见次序分开，不把同音字猜成收件人',()=>{
+ const a=brief('备一节自然课请第一位写一句开场白，再请第二位列一条观察标准。')
+ assert.equal(a.shared,'备一节自然课')
+ assert.equal(a.goal,'@范德：写一句开场白\n@阿榆：列一条观察标准。')
+ assert.equal(brief('请第2位列例子然后请第1位写开场。').goal,'@范德：写开场。\n@阿榆：列例子')
+ assert.throws(()=>brief('请第一位写一句，第三位提问。'),/只有2位/)
+ assert.throws(()=>brief('背一节自然课请范得写依据开场白，再请阿鱼列一条观察标准。'),/没对上/)
+ assert.throws(()=>brief('请范德写开场白，阿鱼列观察标准。'),/还没说到阿榆/)
+ const line='检查“听到「请第一位写开场白」，请第二位列一条观察标准”这句话。'
+ assert.equal(brief(line).shared,line)
+ assert.equal(brief('第一位同学回答过问题吗？').shared,'第一位同学回答过问题吗？')
+})
+test('逐个点名后追加实际听写控件写入的换行，取消或漏写时不会合并进下一人',()=>{
+ const a=brief('@范德：\n写一句开场白。\n@阿榆：\n列一条课堂观察标准。')
+ assert.equal(a.goal,'@范德：写一句开场白。\n@阿榆：列一条课堂观察标准。')
+ assert.throws(()=>brief('@范德：\n@阿榆：\n列一条课堂观察标准。'),/还没说清/)
+})

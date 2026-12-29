@@ -36,7 +36,7 @@ export function plazaBrief(c,a){
  const memo=input(a.draft,'说说要一起做什么。比如，'+sample,edit,3,720)
  memo.setAttribute('aria-label','给在场伙伴的口信')
  const faces=wrap('plazaFaces')
- for(const r of team){
+ for(const [order,r] of team.entries()){
   const name=btn(r.name,()=>{
    const start=memo.value.trimEnd()
    const line=(start?start+'\n':'')+'@'+r.name+'：'
@@ -44,6 +44,7 @@ export function plazaBrief(c,a){
    memo.value=line;edit(line);memo.focus();memo.setSelectionRange(line.length,line.length)
   },'plazaName')
   name.prepend(portrait(r))
+  if(team.length>1)name.prepend(el('small',String(order+1)))
   name.title=r.role+' · 点一下写分工'
   name.setAttribute('aria-label','点名'+r.name)
   faces.append(name)
@@ -76,7 +77,7 @@ export function plazaBrief(c,a){
   local?primary('看分工',check,'arrow'):btn('选执行通道',check))
  c.render(title,wrap('plazaLetter',faces,memo,problem,controls,note([
    project&&'收进「'+project.name+'」',
-   local?'本机千问，确认后才交办。':'本机千问未就绪，可另选通道。'
+   local?team.length>1?'可点头像或说“第一位、第二位”。确认后才交办。':'本机千问，确认后才交办。':'本机千问未就绪，可另选通道。'
   ].filter(Boolean).join(' · '))))
  if(!matchMedia('(pointer:coarse)').matches)memo.focus({preventScroll:true})
 }
@@ -100,6 +101,7 @@ export function plazaReview(c,{payload:b,preview:v,plaza,brief}){
  },'arrow')
  c.render('这样分工吗？',
   project&&note('交回「'+project.name+'」 · 只关联项目，不附带项目资料。'),
+  cards.length>1&&brief.tasks.every(r=>!r.work)&&note('没有分别点名。整段话会交给在场每个人，大家按各自岗位作答。'),
   brief.shared&&wrap('plazaShared',tag(cards.length>1?'一起看':'本次材料'),el('div',brief.shared,'plazaText')),
   ...cards,
   note('每人用一次本机千问。展开名字下的完整内容，核对后再交办。'),

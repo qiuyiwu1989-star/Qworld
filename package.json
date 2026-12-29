@@ -20,6 +20,7 @@
     "qworld": "node scripts/build-qworld.mjs",
     "verify:wishes": "node scripts/check-wishes.mjs",
     "verify:voice-world": "node scripts/check-spoken-world.mjs",
+    "verify:voice-brief": "node scripts/check-spoken-brief.mjs",
     "rehearse": "node scripts/rehearse.mjs",
     "reproduce": "node scripts/reproduce.mjs"
   },
