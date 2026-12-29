@@ -225,7 +225,18 @@ async function views(){
       const r=b.getBoundingClientRect()
       return [Math.round(r.left+r.width/2),Math.round(r.bottom)]
     }),check)
-    await page.waitForTimeout(775)
+    // The camera hides names until it has returned from a panel. Wait for
+    // the actual projected reference points even at low software frame rates.
+    await page.waitForFunction(async titles=>{
+      const read=()=>{
+        const labels=Array.from(document.querySelectorAll('#labels button:not([hidden])'))
+        return titles.map(title=>labels.find(b=>b.textContent===title)?.getBoundingClientRect())
+      }
+      const first=read()
+      if(first.some(r=>!r?.width||!r.height))return false
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+      return read().every((r,i)=>r?.width&&r.height&&Math.hypot(r.x-first[i].x,r.y-first[i].y)<3)
+    },check)
     const before=await readMarks()
     assert(before.every(Boolean),'视角切换后参照物未出现')
     let displacement=0
