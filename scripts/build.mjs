@@ -25,3 +25,4 @@ writeFileSync('dist/Three-LICENSE.txt',readFileSync('src/world/Three-LICENSE.txt
 copyFileSync('docs/设备接力.md','dist/README.md')
 const toolFiles=['src/device/cli.mjs','src/device/wire.mjs','dist/README.md']
 writeFileSync('dist/device.zip',execFileSync('zip',['-jq','-',...toolFiles]))
+writeFileSync('dist/release',JSON.parse(readFileSync('package.json','utf8')).version+'\n')

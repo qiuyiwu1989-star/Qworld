@@ -7,4 +7,7 @@ if ! command -v node >/dev/null || ! node -e 'process.exit(Number(process.versio
  printf '%s\n' '懿世界需要本机 Node.js 24 或更高版本。' >&2
  exit 1
 fi
-exec node scripts/launch.mjs
+case "${1:-}" in
+ --version-state|--switch) exec node scripts/launch.mjs "$1" ;;
+ *) exec node scripts/launch.mjs ;;
+esac

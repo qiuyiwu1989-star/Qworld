@@ -2,9 +2,10 @@
 import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
 import {spawn,execFileSync} from 'node:child_process'
-import {existsSync,openSync,closeSync,chmodSync} from 'node:fs'
+import {existsSync,openSync,closeSync,readFileSync} from 'node:fs'
 import {setTimeout as delay} from 'node:timers/promises'
-import {portNumber,installKey} from '../server.mjs'
+import {portNumber,installKey,release} from '../server.mjs'
+import {resolveBuild} from './switch-build.mjs'
 import {serviceEnv} from './service-env.mjs'
 
 process.umask(0o077)
@@ -29,9 +30,14 @@ async function api(route,body){
  if(!r.ok)throw Error(r.status===401?'端口上是另一份懿世界，请在对应文件夹中打开。':data.error||'请在本机重新启动懿世界。')
  return data
 }
-async function boot(){
- if(!existsSync('dist/app.js')||!existsSync('dist/index.html'))throw Error('前端尚未构建。请在项目目录执行 npm run build。')
- if(!await ping()){
+function prepare(){
+ if(existsSync('dist/app.js')&&existsSync('dist/index.html')&&existsSync('dist/release')&&readFileSync('dist/release','utf8').trim()===release)return
+ try{execFileSync(process.execPath,['scripts/build.mjs'],{cwd:root,stdio:'ignore',timeout:90000,env:serviceEnv()})}
+ catch{throw Error('本机客户端尚未就绪，请在懿世界目录执行 npm run build。原手帐已保留。')}
+}
+async function boot(action){
+ if(action==='boot'){
+  prepare()
   const file=join(dir,'service.log')
   const fd=openSync(file,'a',0o600)
   const child=spawn(process.execPath,['server.mjs'],{cwd:root,stdio:['ignore',fd,fd],detached:true,env:serviceEnv()})
@@ -44,7 +50,8 @@ async function boot(){
   }
   if(!ok)throw Error('启动失败。请查看懿世界文件夹中的 local/service.log。')
  }
- await api('revision')
+ const current=await api('revision')
+ if(action!=='legacy'&&current.release!==release)throw Error('启动时检测到另一个版本，请从懿世界.app 重新打开。')
 }
 async function main(){
  const mode=process.argv[2]
@@ -56,7 +63,10 @@ async function main(){
   if(!await ping()){console.log('懿世界尚未启动。');return}
   const r=await api('revision');console.log('本机服务已启动。'+(r.queueFault||''));return
  }
- await boot()
+ const action=await resolveBuild({mode,release,ping,api})
+ if(mode==='--version-state'){console.log(action);return}
+ await boot(action)
+ if(action==='legacy')console.log('保留了当前版本的会话。要切换到新版，请收好临时稿后双击懿世界.app。')
  if(mode!=='--no-open'){
   const {ticket}=await api('launch',{})
   if(!/^[0-9a-f]{48}$/.test(ticket))throw Error('无法生成临时入口，请重启懿世界。')

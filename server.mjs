@@ -18,6 +18,9 @@ import {createEngine} from './src/runtime/engine.js'
 import {openStore,backup,must,string,plain,InputError} from './src/runtime/store.js'
 import {dayKey,textProviders,role} from './src/shared/catalog.js'
 const root=fileURLToPath(new URL('.',import.meta.url))
+// Capture the running build once. Editing the source tree must not convince a
+// still-running process that it already supports a newer journal protocol.
+export const release=JSON.parse(read(join(root,'package.json'),'utf8')).version
 export const portNumber=47826
 const readJSON=(name,empty)=>existsSync(name)?JSON.parse(read(name,'utf8')):empty
 export function installKey(folder){
@@ -138,7 +141,7 @@ export async function serve({port=portNumber,folder=join(root,'local'),dir=join(
      return reply(res,200,data)
     }
     if(route==='state')return reply(res,200,engine.getState())
-    if(route==='revision')return reply(res,200,{revision:store.state.revision,queueFault:engine.queueFault,day:dayKey()})
+    if(route==='revision')return reply(res,200,{revision:store.state.revision,queueFault:engine.queueFault,day:dayKey(),release})
     if(route==='backup')return reply(res,200,backup(store.state))
     if(route==='history')return reply(res,200,history)
     if(route==='shelf-size')return reply(res,200,{count:library.items.length})

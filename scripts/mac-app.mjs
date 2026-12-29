@@ -31,7 +31,7 @@ const meta=work+app+'/Contents/Info.plist'
 const plist=JSON.parse(exec('/usr/bin/plutil',['-convert','json','-o','-',meta]))
 for(const key of Object.keys(plist))if(/^NS.*UsageDescription$/.test(key))exec('/usr/bin/plutil',['-remove',key,meta])
 const pkg=JSON.parse(readFileSync('package.json','utf8'))
-for(const [key,value] of Object.entries({CFBundleIdentifier:'com.qiuyiwu.yiverse.local',CFBundleVersion:pkg.version,CFBundleShortVersionString:pkg.version,CFBundleDevelopmentRegion:'zh_CN'})){
+for(const [key,value] of Object.entries({CFBundleIdentifier:'com.qiuyiwu.yiverse.local',CFBundleDisplayName:'Qworld · 懿世界',CFBundleVersion:pkg.version,CFBundleShortVersionString:pkg.version,CFBundleDevelopmentRegion:'zh_CN'})){
  exec('/usr/bin/plutil',[Object.hasOwn(plist,key)?'-replace':'-insert',key,'-string',value,meta])
 }
 exec('/usr/bin/codesign',['--force','--sign','-',work+app])
