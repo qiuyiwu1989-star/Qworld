@@ -14,8 +14,26 @@ const label={ready:'待你验收',queued:'排队中',blocked:'遇到阻碍',chan
 const types=new Set(['task','round'])
 export const isAssignment=j=>isWorkJob(j)&&types.has(j.type)
 const perPage=12
+function directory(members){
+ const list=Array.from(members.values())
+ let prior='',results=list
+ return (q='',offset=0)=>{
+  const key=normalize(q)
+  if(key!==prior){
+   prior=key
+   results=key?list.filter(m=>m.key.includes(key)):list
+  }
+  const total=results.length,end=offset+perPage
+  return {results:results.slice(offset,end),total,next:end<total?end:null}
+ }
+}
+function summary(members,work,recent){
+ return {members,work,recent,find:directory(members),waiting:work.filter(r=>pending.has(r.status)),
+  live:work.filter(r=>r.status==='running'||r.status==='queued')}
+}
 export function activityIndex(s){
  const members=new Map(),byName=new Map(),work=[],recent=[],jobs=new Map(),events=new Set(),seen=new Set(s.read)
+ const projects=new Map((s.projects||[]).map(p=>[p.id,p])),crews=new Map()
  for(const r of [...roster,...(s.guests||[]).filter(r=>r.status==='active')]){
   const name=normalize(r.name)
   const m={id:r.id,name:r.name,role:r.role,home:r.home||'广场',key:normalize([r.name,r.role,r.home,...(r.capabilities||[])].join(' ')),items:[]}
@@ -32,6 +50,7 @@ export function activityIndex(s){
    by:members.get(actor)?.name||'原岗位',team:j.team.length,tag:label[j.status]||'正在处理',
    done:[...new Set(v.steps.filter(step=>step.output?.trim()&&j.team.includes(step.actor)&&!step.tool?.startsWith('本机书架 ·')).map(step=>step.actor))]}
   jobs.set(j.id,row)
+  crews.set(j.id,[])
   work.push(row)
   for(const id of j.team){
    const member=members.get(id)
@@ -40,7 +59,9 @@ export function activityIndex(s){
    const current=id===actor
    const tag=j.status==='running'?(current?'正在处理':step?'已交接':'候场'):
      j.status==='queued'||current?row.tag:step?'已交出这一步':'参与分工'
-   member.items.push({...row,memberId:id,memberName:member.name,tag,current,tool:step?.tool||'',returnedAt:step?.at||0})
+   const entry={...row,memberId:id,memberName:member.name,tag,current,tool:step?.tool||'',returnedAt:step?.at||0}
+   member.items.push(entry)
+   crews.get(j.id).push(entry)
   }
  }
  work.sort(compare)
@@ -51,18 +72,28 @@ export function activityIndex(s){
   if(!j||e.n&&j.n!==e.n||['cancelled','accepted','rejected'].includes(j.status))continue
   events.add(j.id);recent.push(j)
  }
- function find(q='',offset=0){
-  const key=normalize(q),results=[]
-  let total=0
-  for(const m of members.values()){
-   if(key&&!m.key.includes(key))continue
-   if(total>=offset&&results.length<perPage)results.push(m)
-   total++
+ // Resolve a project from its own assignments, never by matching a title or
+ // scanning the whole registry again. Include its designated team at rest.
+ function project(id){
+  const p=projects.get(id)
+  if(!p)return null
+  const group=new Map(),rows=[]
+  function include(memberId){
+   if(!group.has(memberId)&&members.has(memberId))group.set(memberId,{...members.get(memberId),items:[]})
+   return group.get(memberId)
   }
-  return {results,total,next:offset+results.length<total?offset+results.length:null}
+  for(const memberId of p.team||[])include(memberId)
+  for(const jobId of new Set(p.tasks)){
+   const row=jobs.get(jobId)
+   if(!row)continue
+   rows.push(row)
+   for(const entry of crews.get(jobId))include(entry.memberId)?.items.push(entry)
+  }
+  for(const m of group.values())m.items.sort(compare)
+  rows.sort(compare)
+  return {name:p.name,...summary(group,rows,rows.filter(r=>events.has(r.id)))}
  }
- return {members,byName,work,find,recent,waiting:work.filter(r=>pending.has(r.status)),
-  live:work.filter(r=>r.status==='running'||r.status==='queued')}
+ return {...summary(members,work,recent),byName,project}
 }
 
 // Match only a complete, read-only request. No arbitrary fragment of a
@@ -83,7 +114,7 @@ export function islandQuestion(input,index,near=''){
  return member?{kind:'member',id:member.id}:null
 }
 
-export function activitySummary(index,query){
+export function activitySummary(index,query,speakerId=''){
  const who=query.kind==='member'?index.members.get(query.id):null
  const first=who?.items[0],live=index.live.filter(x=>x.status==='running')
  const list=query.kind==='news'?index.recent:query.kind==='waiting'?index.waiting:who?who.items:
@@ -91,11 +122,17 @@ export function activitySummary(index,query){
  const of=r=>'「'+r.title+'」'
  let text
  if(query.kind==='member'){
+  const self=who&&who.id===speakerId
+  const name=self?'我':who?.name
   if(!who)text='这位伙伴已不在当前名册里。'
-  else if(!first)text=who.name+' 手头没有正式委托。'
-  else if(first.status==='running')text=who.name+' 这边的'+of(first)+(first.current?'正在处理。':'由 '+first.by+' 处理，'+who.name+(first.tool?' 已经交出这一步。':' 还在等候。'))
-  else if(['accepted','rejected','cancelled'].includes(first.status))text=who.name+' 暂时没有在办委托。上一份'+of(first)+(label[first.status]||first.tag)+'。'
-  else text=who.name+' 参与的'+of(first)+(label[first.status]||first.tag)+'。'
+  else if(!first)text=name+'手头没有正式委托。'
+  else if(first.status==='running')text=first.current?
+    name+'正在处理'+of(first)+'。':
+    of(first)+'现在由 '+first.by+' 处理，'+name+(first.tool?'已经交出这一步。':'还在等候。')
+  else if(first.status==='ready'&&first.current)text=name+'把'+of(first)+'交回来了，等你验收。'
+  else if(first.status==='blocked'&&first.current)text=name+'在处理'+of(first)+'时遇到了阻碍，需要你看看。'
+  else if(['accepted','rejected','cancelled'].includes(first.status))text=name+'暂时没有在办委托。上一份'+of(first)+(label[first.status]||first.tag)+'。'
+  else text=name+'参与的'+of(first)+(label[first.status]||first.tag)+'。'
  }else if(query.kind==='waiting'){
   const count=status=>index.waiting.filter(r=>r.status===status).length
   text=list.length?count('ready')+' 份待验收，'+count('blocked')+' 份遇到阻碍，'+count('changes')+' 份待修改。':'还没有需要你处理的正式委托。'

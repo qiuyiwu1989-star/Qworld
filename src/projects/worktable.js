@@ -80,6 +80,7 @@ function desk(c,{projectId,venueId}){
    wrap('savedPage',title('桌上还没有稿子'),p(project.goal),open&&more),
   open&&b&&more,
   line('打开项目夹',project.name,()=>visit(c,projectId),'next','flag'),
+  line('谁在做这个项目','看参与者、交接、待验收和未读进展',()=>c.open('activity',{projectId,kind:'people'}),'next','people'),
   links.length>0&&title('这张桌子还在哪里'),
   ...links,
   open&&link('关联岛上的场所',()=>c.open('deskPlaces',{projectId})),

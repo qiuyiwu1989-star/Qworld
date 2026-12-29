@@ -45,28 +45,31 @@ function directory(c,idx,a){
   result.setAttribute('role','status')
   const move=n=>{offset=n;show();search.focus({preventScroll:true});search.scrollIntoView({block:'nearest'})}
   content.replaceChildren(result,...results.map(m=>{
-   const lead=m.items.find(current)
-   return line(m.name+' · '+m.role,lead?lead.tag+' · '+short(lead.title,30):m.home+' · 暂无在办委托',()=>c.open('onDuty',{id:m.id}),'next',face(m.id))
+   const lead=m.items.find(current)||(a.projectId&&m.items[0])
+   return line(m.name+' · '+m.role,lead?lead.tag+' · '+short(lead.title,30):m.home+' · 暂无在办委托',()=>c.open('onDuty',{id:m.id,projectId:a.projectId}),'next',face(m.id))
   }))
   if(offset||next)content.append(row(offset&&btn('上一页',()=>move(offset-12)),next&&btn('下一页',()=>move(next))))
  }
  show();box.append(search,content);return box
 }
 function activityView(c,a){
- const s=c.state(),idx=activity(s)
+ const s=c.state(),idx=a.projectId?activity(s).project(a.projectId):activity(s)
+ if(!idx)return c.render('项目已变化',btn('去项目夹',()=>c.first('projects')))
  const modes=[['all','此刻'],['waiting','等我决定'],['news','未读进展'],['people','找伙伴']]
  const kind=a.kind||'all'
  const mode=key=>{a.kind=key;a.count=10;c.repaint()}
  const report=activitySummary(idx,{kind}),items=report.rows.slice(0,a.count||10)
- c.render('岛上在忙什么',
+ c.render(a.projectId?idx.name+' · 分工':'岛上在忙什么',
+  a.projectId&&note('只看这个项目的成员和参与过正式委托的在岗伙伴。'),
   row(...modes.map(([key,name])=>tab(name,key===kind,()=>mode(key)))),
   kind==='people'?directory(c,idx,a):wrap('isleReport',p(report.text),
-   ...items.map(r=>line(r.by+' · '+r.tag,short(r.title,58)+' · 第 '+r.n+' 稿 · '+r.provider,()=>c.open('onDuty',{id:r.actor,job:r.id}),'next',face(r.actor))),
+   ...items.map(r=>line(r.by+' · '+r.tag,short(r.title,58)+' · 第 '+r.n+' 稿 · '+r.provider,()=>c.open('onDuty',{id:r.actor,job:r.id,projectId:a.projectId}),'next',face(r.actor))),
    items.length<report.rows.length&&btn('再看十份',()=>{a.count=items.length+10;c.repaint()}),
    !items.length&&line('去看看伙伴','按名字或专长找人，走过去打声招呼。',()=>mode('people'),'next','people'),
    note('这里看正式委托和圆桌。聊天、试岗、演练与同题对照分开记录。')),
   kind==='news'&&line('去收件箱整理来信','这里的浏览不会标记已读。',()=>c.open('news'),'next','mail'),
-  line('接着上次那一页','翻一翻你留下的项目书签',()=>c.open('bookmarks'),'next','book'),
+  a.projectId?line('回到项目桌前',idx.name,()=>c.open('desk',{projectId:a.projectId}),'next','book'):
+   line('接着上次那一页','翻一翻你留下的项目书签',()=>c.open('bookmarks'),'next','book'),
   row(link('查实际接入',()=>c.open('channels')),link('查看任务交接',()=>c.open('network'))))
 }
 const relayLabels={open:'等待领取',claimed:'已签收',delivered:'已交回',blocked:'报告受阻',revoked:'已撤回',expired:'已过期',changed:'原稿已变动'}
@@ -86,7 +89,9 @@ async function devices(c,{id}){
   line('设备接力','导入回执、查看任务和签收原文',()=>c.open('relay'),'next','paper'))
 }
 function onDuty(c,a){
- const s=c.state(),idx=activity(s),m=idx.members.get(a.id)
+ const s=c.state(),idx=a.projectId?activity(s).project(a.projectId):activity(s)
+ if(!idx)return c.render('项目已变化',btn('去项目夹',()=>c.first('projects')))
+ const m=idx.members.get(a.id)
  if(!m){
   const old=a.job&&idx.work.find(r=>r.id===a.job)
   return c.render('这位伙伴已离岗',old?workLine(c,old):btn('返回岛民',()=>c.first('people')))
@@ -103,12 +108,13 @@ function onDuty(c,a){
   const entry=work.steps.findLast(step=>step.actor===id&&step.output?.trim()&&!step.tool.startsWith('本机书架 ·'))
   const stage=entry?'已交出这一步':chosen.status==='blocked'&&chosen.actor===id?'遇到阻碍':
     chosen.status==='running'?(chosen.actor===id?'正在处理':'候场'):chosen.status==='queued'?'排队中':'无单独回执'
-  return line(actor(s,id),stage+(entry?' · '+entry.tool:''),()=>id===a.id||!idx.members.has(id)?read():c.open('onDuty',{id,job:chosen.id}),'next',face(id))
+  return line(actor(s,id),stage+(entry?' · '+entry.tool:''),()=>id===a.id||!idx.members.has(id)?read():c.open('onDuty',{id,job:chosen.id,projectId:a.projectId}),'next',face(id))
  })
  const desc=last?'最近交回 · '+last.tool+' · '+time(last.at):
-  chosen?'这一步还没有交回记录。':'目前没有正式委托。'
+  chosen?'这一步还没有交回记录。':a.projectId?'这个项目里还没有参与过的正式委托。':'目前没有正式委托。'
  const call=chosen&&(chosen.status==='queued'?'计划使用':chosen.status==='running'&&chosen.current?'本次执行':'委托通道')
  c.render(m.name+' · 手边的事',row(face(m.id),wrap('grow',el('b',m.role),note(m.home))),
+  a.projectId&&row(tag(idx.name),link('看其他工作',()=>c.open('onDuty',{id:a.id}))),
   chosen?wrap('savedPage',row(tag(chosen.tag),tag('第 '+chosen.n+' 稿')),title(chosen.title),
    note(call+' · '+chosen.provider+(chosen.team>1&&job.provider!=='local'?' · 多岗共用通道':'')),
    p(desc),last&&last.output&&el('blockquote',short(last.output,130)),

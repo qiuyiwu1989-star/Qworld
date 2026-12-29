@@ -51,7 +51,7 @@ async function until(check,why){
 }
 async function visit(flat,offline=false){
  const folder=await mkdtemp(join(tmpdir(),'yi-life-'))
- let page,app,context,stage='启动',released=false
+ let page,app,context,stage='启动',released=false,sketch=false
  const title=offline?'无模型':flat?'手机平面':'桌面3D'
  const gate=Promise.withResolvers()
  const begin=()=>{if(!released){released=true;gate.resolve()}}
@@ -108,6 +108,7 @@ async function visit(flat,offline=false){
    async islandModel(prompt,signal,opts){
     turns.push(prompt)
     if(offline)throw Error('未接入通道')
+    if(sketch)return response(opts?.grammar?.includes('venue ::=')?'青岚岛|海岸\n中间|书屋|潮声书屋|海蓝|开圆桌|范德':'C|Claude|设计')
     return response(opts?.grammar?.startsWith('root ::= action')?'C|Claude|文案':paid)
    }})
   post('settings',{values:{time:'day',motion:false}})
@@ -154,11 +155,21 @@ async function visit(flat,offline=false){
   await click('talk');await talk('范德现在在忙什么？')
   await q('.talk-work').waitFor()
   assert.match(await q('.talk-reply').innerText(),/正在处理/)
+  assert.match(await q('.talk-reply').innerText(),/^我正在处理/)
   assert.equal(turns.length,0)
   await shot('当面问')
-  await page.close()
-  assert.equal(current().status,'running')
-  await release()
+  if(flat){
+   await q('.talk-work').focus()
+   await release()
+   await q('.talk-work').filter({hasText:'待你验收'}).waitFor()
+   assert.match(await q('.talk-reply').innerText(),/交回来了/)
+   assert.ok(await q('.talk-work').evaluate(n=>document.activeElement===n))
+   await page.close()
+  }else{
+   await page.close()
+   assert.equal(current().status,'running')
+   await release()
+  }
   assert.equal(prompts.length,1)
   assert.equal(state().jobs.length,1)
   const read=structuredClone(state().read)
@@ -178,6 +189,14 @@ async function visit(flat,offline=false){
   await tap('确认留书签');await panel('desk')
   assert.equal(state().continuity.bookmarks[0].question,secret)
   assert.equal(state().continuity.links.length,0)
+  await tap(/谁在做这个项目/);await panel('activity')
+  assert.equal(await q('.crewResults button').count(),1)
+  await tap(/范德 ·/);await panel('onDuty')
+  assert.ok((await text()).includes(task))
+  await click('back');await panel('activity')
+  await tap('等我决定')
+  assert.match(await text(),/1 份待验收/)
+  await click('back');await panel('desk')
   for(const [i,island] of islands.entries()){
    stage='关联'+island.name
    await tap('关联岛上的场所');await panel('deskPlaces')
@@ -237,6 +256,41 @@ async function visit(flat,offline=false){
   assert.equal(writes.filter(p=>p==='/api/continuity').length,3)
   assert.equal(writes.filter(p=>p==='/api/island-talk').length,1)
   assert.equal(state().memories.length,0)
+  stage='建议只试建，不带走私有内容'
+  await page.close()
+  const team=['hermes','fande'],name='只有我看得到的备课笔记'
+  const p=post('project',{action:'create',name,goal:'备课资料',lead:'hermes',team,due:''}).id
+  for(const i of [1,2]){
+   const next={type:'task',provider:'local',skill:'notes',owner:'hermes',team,projectId:p,
+    projectUpdated:state().projects.find(t=>t.id===p).updated,title:'非公开笔记'+i,goal:'梳理待办',
+    context:'决定把乐园观察记录留在桌上。\n待办 整理第'+i+'节课。'}
+   const id=post('submit',next).id
+   await until(()=>state().jobs.find(j=>j.id===id)?.status==='ready','本机工具没交稿')
+   post('decision',{id,n:1,action:'accepted',note:'核对过记录'})
+  }
+  const coast=structuredClone(state().atlas)
+  const initial=turns.length,marker=structuredClone(state().continuity)
+  await arrive()
+  await click('more');await tap(/项目书签/);await panel('bookmarks')
+  await tap(/只有我看得到/);await panel('desk')
+  assert.match(await text(),/已采纳 2 份委托/)
+  await tap(/试画一间书屋/)
+  await q('#talkInput').waitFor()
+  assert.equal(await q('#talkInput').inputValue(),'在海边建一座小岛，中间有一间书屋。')
+  assert.equal(turns.length,initial)
+  assert.deepEqual(state().atlas,coast)
+  sketch=true
+  await click('sendTalk')
+  if(flat)await panel('chartPage')
+  else await q('#view[data-coast=try]').waitFor()
+  assert.equal(turns.length,initial+2)
+  for(const prompt of turns.slice(initial)){
+   for(const word of [name,'非公开笔记','乐园观察记录',secret,first,paid,course])assert.ok(!prompt.includes(word),word+' 进入造岛请求')
+  }
+  assert.deepEqual(state().atlas,coast)
+  assert.deepEqual(state().continuity,marker)
+  assert.equal(writes.filter(p=>p==='/api/island-approve').length,0)
+  await shot('试画')
   assert.deepEqual(errors,[])
  }catch(e){
   await shot('出错').catch(()=>{})
@@ -256,5 +310,5 @@ try{
  await visit(true)
  await visit(true,true)
  assert.deepEqual(failures,[])
- console.log('通过 · 工作与签收、离开后交付、原稿随行、收稿一次和无模型查询')
+ console.log('通过 · 工作与签收、离开后交付、原稿随行、收稿一次、无模型查询和不泄露内容的试建建议')
 }finally{await browser.close()}

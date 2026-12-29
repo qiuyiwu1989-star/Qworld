@@ -51,7 +51,8 @@ test('003 只接本机只读问题，连续指令和文案不被误认',()=>{
 test('003 一万名合成成员分页、姓名、能力与正式委托定位，展示名单有上限',()=>{
  const guests=Array.from({length:10000-roster.length},(_,i)=>({id:'r'+i,name:'伙伴'+String(i).padStart(5,'0'),role:i%5?'体验设计':'资料核对',status:'active'}))
  const jobs=guests.map((g,i)=>job('j'+i,i%7?'accepted':'ready',{owner:g.id,team:[g.id],versions:[{n:1,steps:[]}]}))
- const s={guests,jobs},start=performance.now(),idx=activityIndex(s)
+ const projects=Array.from({length:1000},(_,i)=>({id:'p'+i,name:'相同项目名',team:['hermes'],tasks:jobs.slice(10*i,10*i+10).map(j=>j.id)}))
+ const s={guests,jobs,projects},start=performance.now(),idx=activityIndex(s)
  const elapsed=performance.now()-start
  assert.equal(idx.members.size,10000)
  assert.equal(idx.find('资料核对').total,1999)
@@ -67,5 +68,30 @@ test('003 一万名合成成员分页、姓名、能力与正式委托定位，�
   const selected=islandQuestion(guests[i].name+'在忙什么',idx)
   assert.equal(idx.members.get(selected.id).items[0].id,'j'+i)
  }
- console.log('合成名册 10000 人 · 索引 '+elapsed.toFixed(1)+' ms · '+guests.length+' 次点名 '+(performance.now()-at).toFixed(1)+' ms · 每页最多 12 位 · 未启动任何执行端')
+ const lookup=performance.now()
+ for(const p of projects){
+  const team=idx.project(p.id)
+  assert.deepEqual(new Set(team.work.map(w=>w.id)),new Set(p.tasks))
+  assert.ok(team.members.has('hermes'))
+  assert.equal(team.members.get('hermes').items.length,0)
+  assert.equal(team.find('').total,1+p.tasks.length)
+ }
+ console.log('合成名册 10000 人 · 索引 '+elapsed.toFixed(1)+' ms · '+guests.length+' 次点名 '+(lookup-at).toFixed(1)+' ms · 1000 个同名项目 '+(performance.now()-lookup).toFixed(1)+' ms · 未启动执行端')
+})
+
+test('同一伙伴参与不同项目时，只在选定范围内看工作、待验收和未读',()=>{
+ const s=sample()
+ s.projects=[{id:'a',name:'海风',tasks:['1','1','3','6','已删除'],team:['u1','u3']},{id:'b',name:'海风',tasks:['2','4','5'],team:[]}]
+ const idx=activityIndex(s),a=idx.project('a'),b=idx.project('b')
+ assert.equal(a.waiting.length,3)
+ assert.equal(b.live.length,2)
+ assert.equal(a.live.length+b.waiting.length,0)
+ assert.equal(a.recent.length,1)
+ assert.equal(b.recent.length,0)
+ assert.equal(a.find('阿榆').total,1)
+ assert.equal(b.find('阿榆').total,0)
+ assert.equal(a.find('阿林').total,0)
+ assert.equal(a.members.get('fande').items.length,3)
+ assert.equal(idx.members.get('fande').items.length,6)
+ assert.equal(idx.project('已删除'),null)
 })

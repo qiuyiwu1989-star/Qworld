@@ -38,7 +38,7 @@ export function createConversation(c){
  let active=false,returnTo=null,chosen='',speaker='hermes',phase='listen',abort=null,draft='',history=[],theme='',
      answer=null,letter=null,choices=null,send=null,closeButton=null,inputBar=null,modal='',warning='',speakerNode=null,
      greeting=null,voice=null,live=null,waiting=null,lastOffer=null,inFlight=false,pendingDraft='',lockedBefore=false
- let parked=false,mail=false,expiryTimer,returnNotice=''
+ let parked=false,mail=false,expiryTimer,returnNotice='',localRead=null
  const last=()=>history.at(-1)
  function nextExpiry(){
   clearTimeout(expiryTimer)
@@ -84,6 +84,7 @@ export function createConversation(c){
    if(locked&&abort)abort.abort()
    else if(!abort&&speakerNode)compose()
   }
+  if(active&&modal==='local')localRead?.()
  }
  function cover(){
   if(!active||!letter)return
@@ -112,6 +113,7 @@ export function createConversation(c){
   if(ids.length)c.request('island-forget',{ids}).catch(()=>{})
  }
  function close(background=false){
+  localRead=null
   if(!active&&!parked)return
   // A sign chosen on a chart overrides the current shore only while this
   // conversation is open. Resuming after a walk uses the new physical shore.
@@ -284,6 +286,7 @@ export function createConversation(c){
   answer.scrollTop=0
  }
  function compose(focus=false){
+  localRead=null
   if(!active)return
   modal='';stopDictation()
   screen.classList.remove('talk-depth','talk-wait')
@@ -375,6 +378,7 @@ export function createConversation(c){
   cover()
  }
  function openPage(key){
+  localRead=null
   if(abort||!active)return
   stopDictation();modal=key
   screen.classList.add('talk-depth')
@@ -511,7 +515,9 @@ export function createConversation(c){
   stopDictation()
   const pane=answer
   if(draft.trim()===message)draft=''
-  modal='local'
+  const requestId=Symbol()
+  modal='local';localRead=null
+  pane.localRead=requestId
   if(query.kind==='chart'||query.kind==='bookmarks'){
    leave(()=>c.first(query.kind==='chart'?'seaChart':'bookmarks'));return
   }
@@ -526,24 +532,53 @@ export function createConversation(c){
   choices.replaceChildren(back);inputBar.replaceChildren()
   answer.replaceChildren(question(message),note('正在核对手帐…'))
   back.focus({preventScroll:true})
+  const here=()=>active&&answer===pane&&modal==='local'&&pane.localRead===requestId
+  let previous=''
+  const refresh=()=>{
+   if(!here())return
+   const report=activitySummary(activity(c.state()),query,subject)
+   const visible=report.rows.slice(0,3)
+   const signature=JSON.stringify([report.text,visible])
+   if(signature===previous)return
+   const focus=answer.contains(document.activeElement)?document.activeElement.dataset.workId:null
+   const y=answer.scrollTop
+   if(!previous)setSpeaker(subject,'reply')
+   const rows=visible.map(item=>{
+    const n=btn('',()=>leave(()=>c.first('detail',{id:item.id,n:item.n})),'talk-work')
+    n.dataset.workId=item.id
+    n.append(el('strong',(item.memberName||item.by)+' · '+item.tag),el('span',short(item.title,56)),note('第 '+item.n+' 稿 · '+(item.tool||item.provider)),icon('next'))
+    return n
+   })
+   const reply=el('div',report.text,'talk-reply')
+   reply.setAttribute('role','status')
+   answer.replaceChildren(question(message),reply,...rows)
+   answer.scrollTop=previous?y:0
+   if(!previous){
+    const all=query.kind==='member'?'工作与签收':'看看大家'
+    choices.prepend(action(all,()=>leave(()=>query.kind==='member'?c.first('onDuty',{id:query.id}):c.first('activity',{kind:query.kind})),'people'))
+   }
+   const mark=choices.querySelector('[data-no-work]')
+   if(!visible.length&&query.kind!=='member'){
+    if(!mark){
+     const jump=action('翻开项目书签',()=>leave(()=>c.first('bookmarks')),'book')
+     jump.dataset.noWork='';choices.prepend(jump)
+    }
+   }else if(mark){
+    if(document.activeElement===mark)back.focus({preventScroll:true})
+    mark.remove()
+   }
+   if(focus)(rows.find(n=>n.dataset.workId===focus)||back).focus({preventScroll:true})
+   previous=signature
+   cover()
+  }
   try{await c.sync()}catch{
-   if(active&&answer===pane&&modal==='local')answer.replaceChildren(question(message),note('还没连上本机服务，暂时看不到最新进展。'))
+   if(here()){
+    answer.replaceChildren(question(message),note('还没连上本机服务，暂时看不到最新进展。'))
+    choices.prepend(action('再查一次',()=>askHere(query,message),'circle'))
+   }
    return
   }
-  if(!active||answer!==pane||modal!=='local')return
-  const index=activity(c.state()),report=activitySummary(index,query)
-  setSpeaker(subject,'reply')
-  const rows=report.rows.slice(0,3).map(item=>{
-   const n=btn('',()=>leave(()=>c.first('detail',{id:item.id,n:item.n})),'talk-work')
-   n.append(el('strong',(item.memberName||item.by)+' · '+item.tag),el('span',short(item.title,56)),note('第 '+item.n+' 稿 · '+item.provider),icon('next'))
-   return n
-  })
-  answer.replaceChildren(question(message),el('div',report.text,'talk-reply'),...rows)
-  answer.scrollTop=0
-  const all=query.kind==='member'?'工作与签收':'看看大家'
-  choices.prepend(action(all,()=>leave(()=>query.kind==='member'?c.first('onDuty',{id:query.id}):c.first('activity',{kind:query.kind})),'people'))
-  if(!report.rows.length&&query.kind!=='member')choices.prepend(action('翻开项目书签',()=>leave(()=>c.first('bookmarks')),'book'))
-  cover()
+  if(here()){localRead=refresh;refresh()}
  }
  async function sendMessage(raw){
   if(!active||abort||modal||inFlight||!raw?.trim()||allow()||voice?.hasAttribute('aria-busy'))return
