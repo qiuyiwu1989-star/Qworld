@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>明天再回到书屋 · 懿世界下一步</title>
+<style>
+:root{--ink:#163f38;--muted:#526e63;--paper:#f8f5eb;--line:#ccd4c6;--seal:#ad482b;--serif:"Songti SC",STSong,"Noto Serif CJK SC",serif}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.75 "PingFang SC",system-ui,sans-serif}
+main,header,footer{max-width:1160px;margin:auto;width:91%}header,nav,.brand,footer,.kicker,.actions,.state{display:flex;align-items:center;gap:20px}
+header,footer,.state{justify-content:space-between}
+header{height:80px;border-bottom:1px solid var(--line)}
+a{color:inherit;text-underline-offset:5px}nav a{text-decoration:none}a:hover{color:var(--seal);text-decoration:underline}
+.brand{font:800 22px var(--serif);gap:10px;letter-spacing:2px}.brand span{border:1.5px solid;border-radius:40% 40% 48% 48%;width:34px;height:36px;display:grid;place-items:center;color:var(--seal);font:700 21px var(--serif);transform:rotate(-6deg)}
+nav,footer,.small{font-size:14px;color:var(--muted)}
+.supra,.kicker,.num{font:600 12px/1.6 ui-monospace,monospace;letter-spacing:1.4px;color:var(--seal)}
+.supra{margin-left:10px;padding-left:18px;border-left:1px solid var(--line)}
+h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--serif);text-wrap:balance}
+h1{font-size:clamp(36px,4.5vw,64px);letter-spacing:-.045em;line-height:1.22}h2{font-size:clamp(28px,3.1vw,40px);line-height:1.4;letter-spacing:-.03em}h3{font-size:22px;line-height:1.42}
+.intro{display:flex;align-items:end;justify-content:space-between;gap:25px;padding:44px 0 32px}
+.intro p{max-width:435px;color:var(--muted);font-size:17px}
+#walk{border:1px solid #d7dccc;border-radius:24px;overflow:hidden;display:grid;grid-template-columns:1.09fr 1fr;background:#fffdf6;box-shadow:0 12px 32px #385a4710}
+.map{position:relative;isolation:isolate;background:#a8d7d4;display:grid;align-items:center;overflow:hidden}
+.map svg{width:100%;height:auto;display:block}
+button{cursor:pointer;font:inherit;color:inherit;background:transparent;border:0;padding:0;border-radius:8px;min-height:40px;touch-action:manipulation}
+:focus-visible{outline:3px solid #b14b24;outline-offset:4px}
+.location,.move{position:absolute;z-index:2;box-shadow:0 2px 10px #17413912;background:#fffdf3ed;border-radius:18px;font-size:13px}
+.location{top:22px;left:22px;display:flex;gap:9px;align-items:center;padding:5px 14px}
+.location:before{content:"";width:7px;height:7px;background:#b95234;border-radius:50%}
+.move{right:20px;bottom:18px;font-weight:600;padding:4px 15px}.move:hover{background:white}
+#venue{transition:transform .48s ease}#venue.west{transform:translate(-110px,20px)}
+#shelf{transition:opacity .2s}#lamp{fill:#f7d584}.evening #lamp{fill:#ffb64f}.evening #sky{opacity:.27}
+.story{padding:30px clamp(24px,3.1vw,46px) 32px;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.state{gap:12px}.state span:last-child{color:var(--muted);font-size:12px}
+.chapters{display:flex;gap:5px;background:#f1f1e6;padding:4px;border-radius:14px;margin:14px 0 22px}
+.chapters button{flex:1;font-size:14px;border-radius:10px;line-height:1.45}
+.chapters button:hover{background:#e2e6d7}
+.chapters button[aria-pressed=true],.next{background:var(--ink);color:white}
+.story h2{font-size:clamp(25px,2.35vw,32px)}
+blockquote{font:700 19px/1.7 var(--serif);margin:15px 0 10px;color:#9c482f}
+#how{color:var(--muted);font-size:15px}
+.note{margin:19px 0;border-top:1px dashed #bfccbb;padding-top:14px;display:grid;grid-template-columns:auto 1fr;gap:12px;font-size:14px;align-items:baseline}
+#label{font-weight:700}#trace{color:#435f56}
+.actions{gap:12px;flex-wrap:wrap;margin-top:auto}
+.next{border-radius:28px;padding:10px 20px;font-weight:600;font-size:15px}
+.next:hover{background:#256355}
+.alt{font-size:14px;text-decoration:underline;text-underline-offset:5px;padding:0 6px}
+#hint{padding:12px 0;min-height:48px}
+.part{padding:58px 0 10px;scroll-margin-top:12px}
+.kicker{gap:12px;margin-bottom:10px}.kicker:after{content:"";height:1px;background:var(--line);flex:1}
+.lead{max-width:48em;margin-top:12px;color:var(--muted)}
+.growth{display:grid;grid-template-columns:repeat(3,1fr);margin-top:30px;gap:32px}
+.growth>article{border-top:3px solid #639984;padding:16px 0 8px}
+.growth h3{margin:6px 0 10px}
+.growth p,.phase p,details p{font-size:15px;color:#416155}
+.figure{margin:30px 0 0;padding:30px 34px 34px;background:#143e37;color:#fff8e8;border-radius:22px;display:grid;grid-template-columns:1fr 1.15fr;gap:40px}
+.figure h3{font-size:26px;color:#ffdc99;margin-bottom:12px}.figure p{color:#d8e8d7;font-size:15px}
+.net{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:7px}
+.net span{display:block;color:#b7d6c5;font-size:13px}
+.net b{font-size:17px}.net div{text-align:center;border:1px solid #ffffff36;border-radius:14px;padding:12px 2px}
+.net i{color:#ffcc8f;font-style:normal}.net div:last-child{grid-column:1/-1;margin-top:8px;background:#fff3dc;color:var(--ink);padding:13px;font-weight:600;font-size:15px}
+.under{margin-top:28px;border-bottom:1px solid var(--line)}
+details{border-top:1px solid var(--line);padding:0 4px}summary{padding:16px 0;cursor:pointer;display:flex;gap:24px;align-items:center;list-style:none;font-weight:600}
+summary::-webkit-details-marker{display:none}summary:after{content:"＋";margin-left:auto}details[open] summary:after{content:"－"}
+details p{padding:0 45px 21px}
+.phase{display:grid;grid-template-columns:145px 1fr 1fr;gap:25px;border-bottom:1px solid var(--line);padding:23px 0}
+.phases{border-top:1px solid var(--line);margin-top:27px}
+.phase b{display:block;font-size:17px;margin-bottom:6px}.phase .num{margin-top:4px}.phase h3{margin-bottom:6px}
+.call{margin-top:28px;background:#edeadd;padding:26px 32px;border-radius:14px;font-size:15px}
+.call h3{margin-bottom:9px}
+footer{margin-top:44px;border-top:1px solid var(--line);padding:24px 0 50px;flex-wrap:wrap}
+footer nav{flex-wrap:wrap}footer p{max-width:40em}
+@media(max-width:990px){.intro{display:block}.intro p{max-width:55em;margin-top:14px}.figure{gap:20px}.map svg{width:120%;margin-left:-10%}.story{padding:24px}#walk{grid-template-columns:1fr 1.13fr}}
+@media(max-width:780px){
+header{height:66px}.supra{display:none}nav{gap:14px}.brand{font-size:20px}.intro{padding:28px 0 22px}.intro p{font-size:15px}
+#walk,.growth,.figure{grid-template-columns:1fr}.map{height:clamp(240px,70vw,356px)}.map svg{width:100%;margin:0;position:absolute;max-height:121%;top:50%;transform:translateY(-50%)}
+.location{top:12px;left:12px}.move{bottom:10px;right:12px}.story{padding:20px}.growth{gap:14px}.figure{padding:25px 22px}
+.phase{grid-template-columns:1fr;gap:8px}.phase b{font-size:15px;margin-bottom:0}
+.part{padding-top:37px}details p{padding-left:0;padding-right:0}.call{padding:18px}
+summary{gap:13px}.net{gap:4px}.net div{padding:12px 0}.net b{font-size:15px}.net span{font-size:12px}
+}
+@media(max-width:390px){.brand span{display:none}nav{font-size:13px;gap:10px}.chapters button{font-size:13px}.story{padding:16px}.state{gap:4px}.state span:last-child{font-size:11px}.location,.move{font-size:12px}.intro h1{font-size:31px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{header,footer,.actions,.move{display:none}.part{padding-top:24px}article,.phase,.figure,details{break-inside:avoid}body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style>
+<header>
+<div class="brand"><span>懿</span>懿世界<small class="supra">风铃岛 · 设计手记 01</small></div>
+<nav><a href="#grow">生长</a><a href="#structure">架构</a><a href="#plan">路线</a></nav>
+</header>
+<main>
+<div class="intro"><h1>明天，再回到书屋。</h1><p>你和伙伴今天聊到一半的事，明天还能接着做吗？<br>让我们用一节真实要上的课，推演懿世界的下一步。</p></div>
+<section id="walk" aria-label="潮声书屋四幕推演">
+<div class="map">
+<div class="location" id="where">潮声书屋 · 东岸</div>
+<svg viewBox="0 0 600 490" aria-label="潮声书屋、松树、栈桥和帆船的场所关系示意图" role="img" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<pattern id="tide" width="106" height="67" patternUnits="userSpaceOnUse"><path d="M7 32q7 5 15 0t15 0M65 8h10m4 0h2M51 59h12" stroke="#f3f8de" stroke-linecap="round" opacity=".55" stroke-width="2.2" fill="none"/></pattern>
+<g id="pine"><ellipse rx="21" ry="9" fill="#286b53" opacity=".18"/><path d="M0 0v-42" stroke="#926548" stroke-width="8" stroke-linecap="round"/><path d="M-24-24 0-71 24-24Q0-7-24-24" fill="#377960"/><path d="M-19-41 0-84 19-41Q0-26-19-41" fill="#519272"/><path d="M-14-58 0-95 14-58Q0-48-14-58" fill="#7eae79"/></g>
+<g id="daisy"><circle cx="-4" r="3.4" fill="#fff8db"/><circle cx="4" r="3.4" fill="#fff8db"/><circle cy="-4" r="3.4" fill="#fff8db"/><circle cy="4" r="3.4" fill="#fff8db"/><circle r="2.6" fill="#efa738"/></g>
+<g id="window"><rect x="-13" y="-19" width="26" height="38" rx="3" fill="#6a6245" stroke="#fff6cf" stroke-width="5"/><rect x="-9" y="-15" width="18" height="29" fill="#f9bf61"/><path d="M0-15V14M-10 0H10" stroke="#8f6146" stroke-width="3"/></g>
+<g id="bird"><path d="M0 0q10-3 15 5 6-9 16-8" stroke="#354f49" stroke-linecap="round" fill="none" stroke-width="2.5"/></g>
+<path id="sand" d="M72 244C94 214 68 170 136 161C205 149 196 101 261 105C324 109 368 83 420 123C452 149 517 145 530 192C545 241 577 260 528 302C493 332 432 321 399 357C366 394 309 375 254 364C201 353 172 382 118 343C78 314 34 294 72 244Z"/>
+</defs>
+<rect width="100%" height="100%" fill="url(#tide)"/>
+<use href="#sand" y="12" fill="#559e9d" stroke="#d8f0df" stroke-width="18"/>
+<use href="#sand" y="6" fill="#d3a578" stroke="#ebc38f" stroke-width="8"/>
+<use href="#sand" fill="#f8dfa8" stroke="#ffe9bb" stroke-width="4"/>
+<use href="#sand" transform="translate(29,14) scale(.91 .89)" fill="#a8c976"/>
+<path d="M257 366Q210 311 298 293L364 267M297 293 193 251" fill="none" stroke="#f4e0a3" stroke-width="28" stroke-linecap="round"/>
+<g transform="translate(212 350) rotate(-22)">
+<path d="M9 0V102M54 0V102" stroke="#926348" stroke-width="9"/>
+<path d="M32 0V103" stroke="#bf8557" stroke-width="64" stroke-dasharray="10 3"/>
+<path d="M32-2V101" stroke="#e8ae71" stroke-width="64" stroke-dasharray="10 3"/>
+<g fill="#875947" stroke="#f5c589" stroke-width="3"><circle r="6"/><circle cx="64" r="6"/><circle cy="91" r="6"/><circle cx="64" cy="91" r="6"/></g></g>
+<use href="#pine" x="121" y="241"/><use href="#pine" transform="translate(155 209) scale(1.24)"/><use href="#pine" transform="translate(208 179) scale(.76)"/>
+<use href="#pine" transform="translate(439 174) scale(.81)"/><use href="#pine" x="476" y="211"/><use href="#pine" transform="translate(507 245) scale(.72)"/>
+<use href="#daisy" x="187" y="300"/><use href="#daisy" x="168" y="305"/><use href="#daisy" x="374" y="326"/><use href="#daisy" x="391" y="315"/><use href="#daisy" x="402" y="325"/>
+<rect id="sky" width="100%" height="100%" fill="#16405e" opacity="0"/>
+<g id="venue">
+<path d="m225 233 129-64 114 64-114 68z" fill="#4c7148" opacity=".3"/>
+<path d="M242 185 349 228 349 293 242 248Z" fill="#e6b478"/>
+<path d="M349 225 396 144 442 191V252L349 293Z" fill="#fff2c9"/>
+<path d="M242 246 349 290 442 250" fill="none" stroke="#ab764c" stroke-width="8"/>
+<use href="#window" transform="translate(273 229) skewY(22)"/><use href="#window" transform="translate(314 246) skewY(22)"/>
+<g transform="translate(394 243) skewY(-24)"><path d="M-17 29V-5a17 17 0 0 1 34 0V29Z" fill="#357461" stroke="#be875d" stroke-width="5"/><circle fill="#ffda7c" r="3.5" cx="8" cy="9"/><circle fill="#7e6242" cy="-40" r="13"/><circle id="lamp" cy="-40" r="9"/></g>
+<path d="M396 135 283 91 219 177 335 225Z" fill="#da6a47"/>
+<path d="m283 91 113 44 62 52-115-41Z" fill="#a74732"/>
+<path d="M222 179 335 226 396 138 457 189" stroke="#8c402c" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M220 174 335 221 396 133 459 185" stroke="#fd9b60" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M261 124 372 167M241 150 353 195M308 102 254 181M339 115 284 195M370 128 313 207" stroke="#aa4834" stroke-width="2" opacity=".44" fill="none"/>
+<path d="m311 108 0-33 18 6v35" fill="#fff0c4"/><path d="M329 81 342 75v31l-13 10" fill="#c49065"/><path d="m308 74 18-7 18 7-15 9z" fill="#996349"/>
+<path d="M394 129V69" stroke="#85513e" stroke-width="4" stroke-linecap="round"/><path d="M396 71q14-11 35-1t25 4q-3 24-29 17t-31 8Z" fill="#fff4bc"/><circle cx="415" cy="81" r="6" fill="#d65b41"/>
+<g id="shelf" transform="translate(422 270)"><rect width="58" height="45" rx="8" fill="#204b43" opacity=".22" y="5"/><rect width="58" height="45" rx="8" fill="#fffef2"/><path d="M8 10Q19 6 29 12 40 6 50 10V35Q38 31 29 37 18 31 8 35Z" fill="#f3dfaa" stroke="#866846" stroke-width="1.5"/><path d="M29 12v25" stroke="#866846" stroke-width="2"/><path id="ribbon" d="M34 8v21l5-5 5 5V8Z" fill="#c45231"/></g>
+</g>
+<use href="#pine" transform="translate(116 307) scale(.72)"/><use href="#pine" transform="translate(146 324) scale(.88)"/>
+<use href="#pine" transform="translate(497 298) scale(.61)"/>
+<use href="#bird" x="53" y="139"/><use href="#bird" transform="translate(87 114) scale(.75)"/><use href="#bird" transform="translate(507 61) scale(.62)"/>
+<g transform="translate(120 410)"><path d="M-50 15h105" stroke="#eff5ce" stroke-width="4" stroke-linecap="round"/><path d="M-38 0H36L26 13H-23Z" fill="#ad5338"/><path d="M-32-5H-3V-65Z" fill="#fff9de"/><path d="M3-56V-5H35Z" fill="#f89359"/><path d="M0-65V2" stroke="#805841" stroke-width="3"/></g>
+</svg>
+<button class="move" id="move" aria-pressed="false">↔ 试着把书屋搬到西岸</button>
+</div>
+<div class="story">
+<div class="state"><span class="num">01 / 情境推演</span><span>示例 · 不读写真实手帐</span></div>
+<div class="chapters" role="group" aria-label="选一幕看看">
+<button aria-pressed="false">今天</button><button aria-pressed="false">离开时</button><button aria-pressed="true">明天</button><button aria-pressed="false">试讲后</button></div>
+<div aria-live="polite" aria-atomic="true">
+<h2 id="title">桌上还摊着那一页。</h2>
+<blockquote id="say">“上次你担心，举手这一步会把怕开口的孩子挡在外面。今天要改这里吗？”</blockquote>
+<p id="how">先翻开你留下的开场稿和出处。你说“先匿名写，愿意的人再分享”。伙伴带着这句改一版，两稿并排，等你决定。</p>
+<div class="note"><span id="label">留给你</span><span id="trace">选定稿件和问题仍在。没人交新稿，就不会有新回信。</span></div>
+</div>
+<div class="actions"><button class="next" id="next">去试讲 →</button><button class="alt" id="alt">换个接待人</button></div>
+</div>
+</section>
+<p class="small" id="hint" role="status">点选四个时刻，或试着搬动书屋。这里用固定故事说明设计，不会启动模型。</p>
+<section id="grow" class="part">
+<div class="kicker">02　/　如何生长</div>
+<h2>先有一件牵挂的事，再看它需要什么地方。</h2>
+<p class="lead">你只要说“我想长期研究，孩子什么时候开始自己提问”。伙伴先找能够沿用的工作，再和你商量留下什么。一件事可以走过好几座岛，偶尔来散步也不用领任务。</p>
+<div class="growth">
+<article><span class="num">一次想法</span><h3>先借一张桌子</h3><p>在问津岛找两段可核对的原文，坐下来讨论。没有打算继续，就让这次谈话自然结束。喜欢一处风景，也可以只造一座岛。</p></article>
+<article><span class="num">一段持续的工作</span><h3>留一页，约好下次</h3><p>要拿去备课时，选定原稿和一个没解决的问题。书屋里出现书签，画室里改稿，回岛时翻到同一件作品。不同地方只呈现当下要用的部分。</p></article>
+<article><span class="num">反复出现的需要</span><h3>提议建一间试讲室</h3><p>如果几次备课都在找人挑错，伙伴可以拿出对应记录，邀请你预览试讲室、分工和流程。你能只收下流程，沿用旧书屋，或谢绝整份建议。</p></article>
+</div>
+<div class="figure">
+<div><h3>谁和谁，因为什么合作过？</h3><p>常住伙伴有稳定的专长，临时小队围绕一件作品集合。点开一条关系，能翻到具体版本、贡献、争议和你的决定。提议的分工先用虚线标出，交回作品后才算实际协作。</p></div>
+<div class="net" aria-label="拟议的备课分工，依次查证、起草、质疑，由岛主试讲和决定">
+<div><b>范德</b><span>找原文</span></div><i>⇢</i><div><b>Claude</b><span>写开场</span></div><i>⇢</i><div><b>Kimi</b><span>提反例</span></div><div>你来试讲，决定采用哪一版</div>
+</div>
+</div>
+<p class="small" style="margin-top:12px">当前岛上对话的六个岗位共用本机千问。上图为分工设想。要得到独立复核意见，还得另选可核验的执行端。</p>
+</section>
+<section id="structure" class="part">
+<div class="kicker">03　/　系统架构</div>
+<h2>一句“接着来”，背后要对上五件事。</h2>
+<p class="lead">保留现有本机应用、SQLite 手帐和委托引擎。3D、小地图、语音和手帐都能打开同一件事。AI 理解意图、提出做法，程序核对权限、版本和事实，你决定目标与取舍。点开每一层可以查看细节。</p>
+<div class="under">
+<details open><summary><span class="num">01</span>空间与物件　我回到了哪里？</summary><p>书屋有固定编号，屋名和位置都能改。书签代表你明确留下的稿件，桌上的信代表真实交回，窗外的灯光和季节只负责气氛。房子收起后仍能从手帐找到项目。去了外地，也能直接说“接着备课”。</p></details>
+<details><summary><span class="num">02</span>项目与作品　上次说的是哪份稿？</summary><p>一个场所先关联一个当前项目，一个项目可以在多处打开。书签只记委托、稿号和你写下的疑问。新稿回来时并排比较，打开的原稿不被换掉。没人指定是哪一课时，伙伴先问一句。模型停用时照样能看原稿。</p></details>
+<details><summary><span class="num">03</span>对话与提案　这句话想改变什么？</summary><p>“把屋子搬走”改布局，“交给范德”改工作，“以后都这样”可能是经验。AI 可以同时提出建议，应用逐项检查，分别让你看变化。常用的低风险动作直接展示，只有目标含糊、需要留存或涉及对外承诺时才打断。每次都能说“只做前一件”。</p></details>
+<details><summary><span class="num">04</span>伙伴与执行　谁来做，能看什么？</summary><p>岗位决定谁适合，项目约定谁负责，执行端说明实际由谁完成。先借调已有岗位。缺能力时，拿同一份脱敏试题请新伙伴试做，另一位按事先写好的标准复核。通过后再授权，保留撤权和替补路径。接待人无权自动读稿。</p></details>
+<details><summary><span class="num">05</span>反馈与记忆　什么值得带到下一次？</summary><p>收稿、采用、实际使用和形成经验分开记。一次课堂反馈可以改变这一课。你认可后才提炼为带来源、范围、例外和复查日期的经验。新班级出现反例时保留争议，允许收窄范围或撤回。撤回后不再带入后续模型请求。</p></details>
+</div>
+<div class="call"><h3>当你说“给我建一个教育实验室”</h3><p>先展示会用到的地方、现有项目、协作步骤和可选工具。你可以走进去预演，也可以说“别建新屋，借用书屋，只让范德查资料”。已有能力可组合成新体验。缺少的能力单列开发，例如接入课堂反馈工具，先用样例测试，再决定是否开放。生成一栋楼不会替你授予权限。</p></div>
+</section>
+<section id="plan" class="part">
+<div class="kicker">04　/　建议路线</div>
+<h2>用九十天，跟完一件真事。</h2>
+<p class="lead">以下为建议的推进顺序。各阶段按使用证据决定是否继续，可以重叠。原有 64 项计划保持原来的验收口径。</p>
+<div class="phases">
+<article class="phase"><div class="num">第一步 · 0.5</div><div><h3>明天能接上</h3><p>先录现有流程，再做书屋、项目和一页书签。首版可用后试七天。让手帐和对话都能直达同一稿。</p></div><div><b>看返回成本</b><p>三次真实跨日，每次 30 秒内找到正确稿件。零串稿，无需重讲背景。若仍得翻列表，优先修入口。</p></div></article>
+<article class="phase"><div class="num">第二步 · 0.6</div><div><h3>一份稿能交接</h3><p>第一个月内，先完成一轮查证、起草、质疑和返工。你只在出现分歧或需要采纳时介入。先接一个可验证的独立端。</p></div><div><b>看证据和撤权</b><p>打开稿件能看清经手人、真实执行端、依据和改动。做一次撤权，旧凭据失效。接通一个端仍不满足原计划第 15 项。</p></div></article>
+<article class="phase"><div class="num">第三步 · 0.7</div><div><h3>把一堂课带回岛上</h3><p>第二个月，把试讲结果带回来。请伙伴指出什么地方和预期相反。只把你认可的经验带入下一堂课。</p></div><div><b>看判断有没有变好</b><p>换一个班再试一次，记录什么条件下有效。能追溯你的理由，也能拒绝、修正或撤回建议。</p></div></article>
+<article class="phase"><div class="num">第四步 · 0.8</div><div><h3>让组织按需要长出来</h3><p>第三个月，把验证过的流程用到第二个项目。先尝试复用旧场所和小队，再提议增加试讲室、能力或新伙伴。</p></div><div><b>看新地方值不值得留下</b><p>对比两次工作中重复说明和人工转交的次数。没有省事就收起入口，项目和原稿仍在。没有真实重复需求就停在上一阶段。</p></div></article>
+</div>
+<div class="call"><h3>仍需本人和真实环境验证的三件事</h3><p>第 15 项要核验至少三个独立执行端。第 56 项等你选定日常真题。第 64 项观察真实使用和采纳，试验、闲置与模拟都不计入。版本号和时间均为建议，没有排定后台任务。</p></div>
+</section>
+</main>
+<footer><p>懿世界 · 下一阶段讨论稿　｜　基于本机 0.4.0</p><nav><a href="../specs/001-书屋续作.md">开发规格</a><a href="../建设计划.html">原建设计划</a><a href="#walk">回到书屋 ↑</a></nav></footer>
+<script>
+const $=id=>document.getElementById(id)
+const scenes=[
+['先准备一节课。','“以后在这间书屋备 AI 教育课。先看看，怎么让孩子愿意问出第一个问题。”','伙伴找到已有的备课项目，提议把入口放在这里。你点头后，范德找出处，Claude 写开场，Kimi 能指出其中的假设。','只做一步','把书屋连到项目。成员、资料权限和外部委托都不随之改变。','临走时 →','今天只聊聊','只聊聊 · 不绑定项目，不留稿。要继续这个示例，可以再选「今天」。'],
+['把这页留在桌上。','“先留这份开场。明天想想，害羞的孩子一定要举手吗？”','你看过原稿和出处，把这页收进手帐。书签记住你选的版本和问题。今晚没有派新工作，伙伴们可以安心散步。','书签','AI 教育体验课 · 开场稿。留稿不等于采用，也不会自动总结成长期记忆。','明天再来 →','先不留稿','未留稿 · 明天能找到项目，找不到未保存的谈话。重新选「离开时」可以回到原推演。'],
+['桌上还摊着那一页。','“上次你担心，举手这一步会把怕开口的孩子挡在外面。今天要改这里吗？”','先翻开你留下的开场稿和出处。你说“先匿名写，愿意的人再分享”。伙伴带着这句改一版，两稿并排，等你决定。','留给你','选定稿件和问题仍在。没人交新稿，就不会有新回信。','去试讲 →','换个接待人','小邱来迎接你 · 桌上仍是同一稿。负责人没有变化，小邱不会因此拿到正文。'],
+['把课堂上的意外带回来。','“匿名以后，收到了很多问题。可是没人愿意念出来。”','伙伴建议下次先让老师随机读两张。你可以把这条当作下一次的小实验，试过之后再决定是否沿用。','你的判断','这只是本次试讲的观察。你没有授权，其他课程不会默认引用。','从头再看 ↺','只留在这节课','限本项目 · 换个班时，从新情况出发。原始课堂反馈仍可回来核对。']
+]
+let index=2,west=false
+const tabs=Array.from(document.querySelectorAll('.chapters button'))
+const hint='点选四个时刻，或试着搬动书屋。这里用固定故事说明设计，不会启动模型。'
+function render(i){
+ $('next').onclick=()=>render((index+1)%4)
+ index=i
+ tabs.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)))
+ const story=scenes[i]
+ ;['title','say','how','label','trace','next','alt'].forEach((key,k)=>$(key).textContent=story[k])
+ $('next').hidden=false
+ $('alt').hidden=false
+ $('hint').textContent=hint
+ $('shelf').style.opacity=i===0?0:1
+ $('ribbon').setAttribute('fill',i===3?'#286d52':'#c45231')
+ document.querySelector('.map').classList.toggle('evening',i===1)
+}
+tabs.forEach((b,i)=>b.onclick=()=>render(i))
+$('alt').onclick=()=>{
+ $('trace').textContent=scenes[index][7]
+ $('label').textContent=['闲聊','未留稿','换接待','已限定'][index]
+ if(index<2){
+  $('title').textContent=index===0?'今天就坐一会儿。':'把草稿留在这次谈话里。'
+  $('say').textContent=index===0?'“先聊聊孩子为什么不愿举手，立项的事以后再说。”':'“还没想好。先别放进手帐。”'
+  $('how').textContent=index===0?'可以照常问问题、听伙伴的想法，随后沿海边走走。':'桌上不会出现新书签。关掉这一页前，仍可以选择把稿子留下来。'
+  $('shelf').style.opacity=0
+  $('next').textContent='回到原推演 ↺'
+  $('next').onclick=()=>{render(index)}
+ }
+ $('alt').hidden=true
+ $('next').focus({preventScroll:true})
+}
+$('move').onclick=()=>{
+ west=!west
+ $('venue').classList.toggle('west',west)
+ $('where').textContent='潮声书屋 · '+(west?'西岸':'东岸')
+ $('move').textContent=west?'↔ 搬回东岸':'↔ 试着把书屋搬到西岸'
+ $('move').setAttribute('aria-pressed',String(west))
+ $('hint').textContent='书屋搬到'+(west?'西':'东')+'岸了。位置变了，场所编号没变。'+($('shelf').style.opacity==='0'?'这里还没有留下书签。':'你的书签仍然指向原来那份稿件。')
+}
+render(2)
+</script>
+</html>
