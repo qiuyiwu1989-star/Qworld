@@ -58,8 +58,10 @@ try{
     await choose('打开图纸')
     await (await chooser).setFiles({name:'world.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))})
   }
-  await page.goto(url)
+  const started=Date.now()
+  await page.goto(url,{timeout:engine==='chromium'?60000:22000})
   await id('name').getByText('潮声书屋').waitFor()
+  console.log(engine,'独立页首次打开',Date.now()-started,'ms')
   assert.equal(await id('waterfront').isVisible(),true)
   await visible()
   await id('roll').click()

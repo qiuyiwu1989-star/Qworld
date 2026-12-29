@@ -149,7 +149,11 @@ async function run(width,height,flat=false){
   return {text,usage:{input:12,output:12,usd:0}}
  }
  async function ready(){
-  await el('start').waitFor({state:'hidden'})
+  // Measure the first rendered frame separately from normal interactions.
+  // A cold software WebGL context uses the same budget as marks-browser.
+  const started=Date.now()
+  await el('start').waitFor({state:'hidden',timeout:client==='chromium'?60000:22000})
+  console.log(label,'页面加载完毕至可操作',Date.now()-started,'ms')
   await el('talk').waitFor()
   assert.equal(await el('flat').isVisible(),flat,label+' 显示模式')
   assert.equal(page.url(),app.origin+'/')

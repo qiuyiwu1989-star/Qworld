@@ -14,6 +14,7 @@
     "verify:ai": "node scripts/check-island.mjs",
     "verify:world": "node scripts/archipelago.mjs",
     "verify:qworld": "node scripts/qworld-session.mjs",
+    "verify:qworld-edits": "node scripts/check-qworld-edits.mjs",
     "qworld": "node scripts/build-qworld.mjs",
     "verify:wishes": "node scripts/check-wishes.mjs",
     "verify:voice-world": "node scripts/check-spoken-world.mjs",
