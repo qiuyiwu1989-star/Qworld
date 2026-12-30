@@ -9,3 +9,11 @@ test-results/
 *.iconset/
 进入懿世界.html
 预览/
+
+# Local journals, database sidecars and signing keys
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.pem
+*.key

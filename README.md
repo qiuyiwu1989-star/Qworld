@@ -1,5 +1,21 @@
 # Qworld · 懿世界
 
+[![基础检查](https://github.com/qiuyiwu1989-star/Qworld/actions/workflows/checks.yml/badge.svg)](https://github.com/qiuyiwu1989-star/Qworld/actions/workflows/checks.yml)　[建设计划](建设计划.md)　·　[开发任务](TASKS.md)　·　[伙伴接入](docs/伙伴入岛.md)
+
+**首次克隆**　需要 Node.js 24+、Git、npm、zip 和 unzip。在 Mac 上执行以下命令即可进入自己的风铃岛。首次运行会建立独立的本机手帐。
+
+```sh
+git clone https://github.com/qiuyiwu1989-star/Qworld.git
+cd Qworld
+npm ci
+npm run build
+./启动懿世界.command
+```
+
+同一台 Mac 上已有懿世界时，请在原目录开发，避免两份实例争用端口。个人站、书架和离线模型都可选。下文的应用图标、图鉴、录像和试建页面属于本机附件。需要时按[重建说明](#从本地版本重建)生成启动器，用 `npm run qworld` 生成试建页。
+
+从 `main` 新建分支开发，通过 Pull Request 合并。GitHub Actions 在临时环境构建和验证核心逻辑，不发布个人网站，也不接入真实模型或个人手帐。
+
 **进入自己的岛**　双击本目录的「懿世界.app」。[广场当面交代](预览/Qworld-在广场当面交代.mp4)　·　[跨岛续稿](预览/Qworld-从风铃岛到潮汐书屋.mp4)　·　[上岛手册](上岛手册.md)　·　[本版验证与边界](docs/岛上工作验收.md)
 
 0.5.0 是你和 Agent 一起工作的私人 3D 群岛。Qworld 是懿世界的英文名。在原来的风铃岛，点伙伴的名签，问一句「你在忙什么？」。走近时能看他手上的工具，交稿后能带着作品去另一座岛。在「说句话」里描述理想的去处，伙伴会在海上搭出可以走进去的草图。继续说，继续改，确认落成后就能从手帐坐船回来。本机千问也能查书、起草、当面交接、立项和提出试岗邀请。外部复核另行预览、确认。这里有自己的 Git 历史、启动器、数据库和测试，与个人站的生产部署相互独立。
@@ -37,6 +53,7 @@ node scripts/launch.mjs --stop
 ```sh
 npm ci
 npm run build
+# 可选，需同级 qiuyiwu.com 资料源
 npm run shelf
 ```
 
