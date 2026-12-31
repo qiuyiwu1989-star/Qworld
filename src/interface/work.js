@@ -192,9 +192,11 @@ function jobLine(c,j){
 }
 function exhibit(c,j){
  const v=latest(j)
+ const source=j.provider==='local'&&j.skill==='research'&&v.sources[0]
+ const excerpt=source?.excerpt?source.title+' · '+source.excerpt:v.output.trim()
  const card=btn('',()=>c.open('detail',{id:j.id,n:v.n}),'exhibit')
  card.append(el('small',names(j.team,c.state().guests)+' · 第 '+v.n+' 稿'),
-  el('strong',short(v.brief.title,60)),el('span',short(v.output.trim(),180),'excerpt'),
+  el('strong',short(v.brief.title,60)),el('span',short(excerpt,180),'excerpt'),
   el('small','读全文　↗'))
  return card
 }

@@ -228,8 +228,8 @@ try{
  await shown('创造力');await checkWidth()
  await take('exhibit')
  const card=box.locator('.exhibit').filter({hasText:'创造力'}).first()
- const output=state().jobs.find(j=>j.title==='创造力').versions.at(-1).output
- assert.ok((await card.locator('.excerpt').textContent()).startsWith(output.trim().slice(0,40)))
+ const {output,sources}=state().jobs.find(j=>j.title==='创造力').versions.at(-1)
+ assert.ok((await card.locator('.excerpt').textContent()).includes(sources[0].excerpt.slice(0,24)))
  await card.click();await view('detail')
  assert.equal(await box.locator('.folio .copy').textContent(),output)
  assert.deepEqual(errors,[])
