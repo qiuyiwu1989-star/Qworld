@@ -10,6 +10,7 @@ import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {createLibrary} from '../src/library/index.js'
+import {continuityRequest} from '../src/shared/continuity.js'
 
 process.umask(0o077)
 process.env.YIVERSE_QWEN_DISABLED='1'
@@ -216,6 +217,21 @@ async function visit(flat,offline=false){
   await until(()=>current().versions.at(-1).status==='ready','没有收到第二稿')
   assert.equal(prompts.length,2)
   await arrive()
+  stage='按地点找回指定版本，不调用模型'
+  const beforeLookup=writes.length
+  await click('talk');await talk('找回松林画室那一稿')
+  await q('.talk-reply').filter({hasText:'没找到对应的项目书签'}).waitFor()
+  assert.equal(await q('.talk-work').count(),0)
+  await click('resumeTalk');await talk('找回潮汐书屋那一稿')
+  await q('.talk-work').waitFor()
+  assert.match(await q('.talk-work').innerText(),/第 1 稿/)
+  assert.match(await q('.talk-work').innerText(),/另有第 2 稿/)
+  assert.ok(!(await q('#conversation').innerText()).includes(secret))
+  await press(q('.talk-work'));await panel('desk')
+  assert.ok((await text()).includes(first)&&!(await text()).includes(revision))
+  assert.equal(turns.length,0)
+  assert.equal(writes.length,beforeLookup)
+  await click('close')
   stage='从另一座岛的场所进来'
   await click('seaMap');await panel('seaChart')
   assert.equal(await q('.seaSaved').count(),2)
@@ -261,6 +277,24 @@ async function visit(flat,offline=false){
   assert.equal(writes.filter(p=>p==='/api/continuity').length,3)
   assert.equal(writes.filter(p=>p==='/api/island-talk').length,1)
   assert.equal(state().memories.length,0)
+  stage='同一稿放在四处，按项目名选回原件'
+  await page.close()
+  for(const seq of [1,2,3,4]){
+   const projectId=post('project',{action:'create',name:'观海小组'+seq,goal:'观察自然',lead:'fande',team:['fande'],due:''}).id
+   post('continuity',continuityRequest(state(),'bookmark',{projectId,jobId:id,n:1,question:secret,attach:true}))
+  }
+  await arrive()
+  const count=turns.length
+  await click('talk');await talk('找回观海小组那一稿')
+  await q('.talk-reply').filter({hasText:'4 份书签'}).waitFor()
+  assert.equal(await q('.talk-work').count(),3)
+  await press(q('#conversation').getByRole('button',{name:'看全部匹配'}))
+  await panel('bookmarks')
+  assert.equal(await btn(/观海小组/).count(),4)
+  assert.ok(!(await text()).includes(secret))
+  await tap(/观海小组1/);await panel('desk')
+  assert.ok((await text()).includes(first))
+  assert.equal(turns.length,count)
   stage='建议只试建，不带走私有内容'
   await page.close()
   const team=['hermes','fande'],name='只有我看得到的备课笔记'

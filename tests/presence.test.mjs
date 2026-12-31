@@ -2,6 +2,32 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {roster} from '../src/shared/catalog.js'
 import {activityIndex,activitySummary,isWorkJob,islandQuestion} from '../src/shared/presence.js'
+import {savedPages} from '../src/shared/saved-pages.js'
+
+test('找回原稿只搜项目、当时稿名、经手人和当前场所，重名不擅自选择',()=>{
+ const projects=['a','b'].map(id=>({id,name:'看潮水',status:id==='a'?'open':'archived',tasks:[id]}))
+ const s={projects,guests:[],jobs:projects.map(({id})=>({id,type:'task',team:['fande','hermes'],versions:[
+  {n:1,status:'changes',brief:{title:'海边课堂'},output:'原稿私文',steps:[{actor:'fande',tool:'本机千问',output:'答复'}]},
+  {n:2,status:'ready',brief:{title:'新名字'},steps:[]}]})),
+  continuity:{bookmarks:projects.map(({id},i)=>({jobId:id,projectId:id,n:1,updated:i,question:'私人疑问'})),
+   links:[{venueId:'v',projectId:'a'}]},
+  atlas:{islands:[{id:'isle',name:'拾光岛',plots:[{name:'潮汐书屋',slot:'center',venueId:'v'}]}]}}
+ const ask=text=>islandQuestion(text,activityIndex(s))
+ for(const phrase of ['找回潮汐书屋那一稿','接着看范德那份稿子','打开看潮水的书签','继续写海边课堂那一稿']){
+  const q=ask(phrase)
+  assert.equal(q.kind,'saved')
+  const result=savedPages(s,q.term)
+  assert.deepEqual(result.rows.map(r=>r.id),phrase.includes('潮汐书屋')?['a']:['b','a'])
+  assert.ok(result.rows.every(r=>r.n===1))
+  assert.doesNotMatch(JSON.stringify(result),/私人疑问|原稿私文|答复/)
+ }
+ for(const term of ['私人疑问','原稿私文','新名字','小邱'])assert.equal(savedPages(s,term).rows.length,0)
+ for(const phrase of ['继续','继续写一份稿子','继续写这一稿','请范德写一稿','把这一稿发给他们'])assert.equal(ask(phrase),null)
+ s.continuity.links=[]
+ assert.equal(savedPages(s,'潮汐书屋').rows.length,0)
+ s.continuity.bookmarks=[]
+ assert.equal(savedPages(s,'范德').rows.length,0)
+})
 
 const crew=['fande','claude','hermes']
 const job=(id,status,change={})=>({id,title:'工作'+id,owner:'fande',team:crew,provider:'qwen',updated:1,type:'task',status,
