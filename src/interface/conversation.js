@@ -4,6 +4,7 @@ import {dictate,stopDictation} from './dictate.js'
 import {buildExample} from '../shared/place-names.js'
 import {activity} from './activity.js'
 import {islandQuestion,activitySummary,isAssignment} from '../shared/presence.js'
+import {savedPages} from '../shared/saved-pages.js'
 
 const prompts=[
  ['把两份方案摆在一起，你最想先看哪里变了？','交接设计稿时，最容易遗漏什么？'],
@@ -536,7 +537,8 @@ export function createConversation(c){
   let previous=''
   const refresh=()=>{
    if(!here())return
-   const report=activitySummary(activity(c.state()),query,subject)
+   const saved=query.kind==='saved'
+   const report=saved?savedPages(c.state(),query.term):activitySummary(activity(c.state()),query,subject)
    const visible=report.rows.slice(0,3)
    const signature=JSON.stringify([report.text,visible])
    if(signature===previous)return
@@ -544,7 +546,12 @@ export function createConversation(c){
    const y=answer.scrollTop
    if(!previous)setSpeaker(subject,'reply')
    const rows=visible.map(item=>{
-    const n=btn('',()=>leave(()=>c.first('detail',{id:item.id,n:item.n})),'talk-work')
+    const n=btn('',()=>{
+     if(!saved)return leave(()=>c.first('detail',{id:item.id,n:item.n}))
+     const page=savedPages(c.state(),query.term).rows.find(r=>r.id===item.id)
+     if(!page||page.jobId!==item.jobId||page.n!==item.n){refresh();return}
+     leave(()=>c.first('desk',{projectId:item.id}))
+    },'talk-work')
     n.dataset.workId=item.id
     n.append(el('strong',(item.memberName||item.by)+' · '+item.tag),el('span',short(item.title,56)),note('第 '+item.n+' 稿 · '+(item.tool||item.provider)),icon('next'))
     return n
@@ -553,7 +560,9 @@ export function createConversation(c){
    reply.setAttribute('role','status')
    answer.replaceChildren(question(message),reply,...rows)
    answer.scrollTop=previous?y:0
-   if(!previous){
+   if(!previous&&saved){
+    choices.prepend(action('查看项目书签',()=>leave(()=>c.first('bookmarks')),'book'))
+   }else if(!previous){
     const all=query.kind==='member'?'工作与签收':'看看大家'
     choices.prepend(action(all,()=>leave(()=>query.kind==='member'?c.first('onDuty',{id:query.id}):c.first('activity',{kind:query.kind})),'people'))
     if(query.kind==='member'&&indexOf(query.id)<0&&!c.flat()&&c.world())choices.prepend(action('约到广场',()=>{
@@ -562,14 +571,17 @@ export function createConversation(c){
     },'path'))
    }
    const mark=choices.querySelector('[data-no-work]')
-   if(!visible.length&&query.kind!=='member'){
-    if(!mark){
-     const jump=action('翻开项目书签',()=>leave(()=>c.first('bookmarks')),'book')
-     jump.dataset.noWork='';choices.prepend(jump)
+   const more=saved&&report.rows.length>3
+   const empty=!visible.length&&query.kind!=='member'
+   const label=more?'看全部匹配':empty?(saved?'打开委托簿':'翻开项目书签'):''
+   if(label!==(mark?.dataset.noWork||'')){
+    if(mark&&document.activeElement===mark)back.focus({preventScroll:true})
+    mark?.remove()
+    if(label){
+     const tasks=saved&&!more
+     const jump=action(label,()=>leave(()=>c.first(tasks?'tasks':'bookmarks',more?{term:query.term}:{})),tasks?'paper':'book')
+     jump.dataset.noWork=label;choices.prepend(jump)
     }
-   }else if(mark){
-    if(document.activeElement===mark)back.focus({preventScroll:true})
-    mark.remove()
    }
    if(focus)(rows.find(n=>n.dataset.workId===focus)||back).focus({preventScroll:true})
    previous=signature

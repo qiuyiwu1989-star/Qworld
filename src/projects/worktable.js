@@ -1,6 +1,7 @@
 import {el,btn,primary,row,line,note,p,title,wrap,tag,short,link,input,field,time,copy,disclose,say,icon} from '../interface/dom.js'
 import {role,providerName,statuses} from '../shared/catalog.js'
 import {tables,deskHint} from '../shared/desks.js'
+import {savedPages} from '../shared/saved-pages.js'
 import {islandLimit} from '../../Qworld/schema.js'
 import {resumeProject,bookable,continuityRequest,questionLimit} from '../shared/continuity.js'
 
@@ -35,11 +36,17 @@ export function markButton(c,job,v){
  if(!bookable(job,v))return null
  return btn('留在桌上',()=>c.open('deskPick',{id:job.id,n:v.n}),'secondary','book')
 }
-function bookmarks(c){
+function bookmarks(c,{term}={}){
+ if(term!==undefined){
+  const {rows}=savedPages(c.state(),term)
+  return c.render('找到 '+rows.length+' 份书签',
+   ...rows.map(r=>line(r.by+' · 第 '+r.n+' 稿',r.title+' · '+r.provider+' · '+r.tag,()=>c.open('desk',{projectId:r.id}),'next','book')),
+   btn('查看所有书签',()=>c.first('bookmarks')),btn('打开委托簿',()=>c.open('tasks')))
+ }
  const s=c.state(),items=(s.projects||[]).map(p=>resumeProject(s,p.id)).sort((a,b)=>(b.bookmark?.updated||0)-(a.bookmark?.updated||0))
  const stored=items.filter(t=>t.bookmark),others=items.filter(t=>!t.bookmark&&t.project.status==='open')
  c.render('上次停在哪儿',
-  stored.length?note('翻开当时选的那一稿。打开书签不会发起任务，也不会把你的问题交给模型。'):p('选一份伙伴交回的稿子，点「留在桌上」。下次回到这里，原稿和你的疑问会一起等着你。'),
+  stored.length?note('打开书签不会发起任务，也不会把你的问题交给模型。'+(c.canTalk()?'也可以说「找回'+short(stored[0].project.name,18).replace(/…$/,'')+'那一稿」。':'')):p('选一份伙伴交回的稿子，点「留在桌上」。下次回到这里，原稿和你的疑问会一起等着你。'),
   ...stored.map(r=>{const b=btn('',()=>c.open('desk',{projectId:r.project.id}),'deskEntry');b.append(pageMark(r),el('span',r.project.status==='open'?'接着看':'已归档'),icon('next'));return b}),
   others.length>0&&title('正在做的项目'),
   ...others.map(r=>line(r.project.name,short(r.project.goal,62),()=>c.open('desk',{projectId:r.project.id}),'next','flag')),

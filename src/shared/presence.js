@@ -5,6 +5,7 @@ export function isWorkJob(job){
 }
 
 import {roster,providerName,latest} from './catalog.js'
+import {pageQuestion} from './saved-pages.js'
 
 const pending=new Set(['ready','changes','blocked'])
 const phaseOrder=['running','blocked','ready','changes','queued','accepted','rejected','cancelled']
@@ -112,7 +113,7 @@ export function islandQuestion(input,index,near=''){
  if(/^(?:离开后|我离开后|我不在时|我不在的时候|我走后|回来后)?(?:有什么新(?:进展|消息|变化)|发生了什么|谁交稿了|谁有新进展)$/.test(message))return {kind:'news'}
  if(/^(?:谁(?:正)?在(?:工作|忙|忙什么|干活|做事)|工作进展|大家的进度|现在的工作|伙伴们的进度|岛上有什么任务|伙伴们在干嘛)$/.test(message))return {kind:'all'}
  const m=message.match(/^(.{1,30}?)(?:你)?(?:这会儿|现在|今天|最近|目前|手头|刚刚)?(?:都)?(?:正在|在|有)?(?:忙什么|忙啥|干什么|做什么|干嘛|干啥|做啥|忙些啥|忙些什么|做些什么|手头有什么任务|手上有什么活|进展如何|的工作进度|忙不忙|做什么工作|做得怎么样了)$/u)
- if(!m)return null
+ if(!m)return pageQuestion(message)
  const who=m[1]
  if(['大家','大家伙','岛民','伙伴们','岛上的伙伴','的伙伴','你们','所有人','每个人','我的伙伴们','所有agent','各位'].includes(who))return {kind:'all'}
  const member=who==='你'?index.members.get(near):index.byName.get(who)
