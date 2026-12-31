@@ -1,3 +1,4 @@
+import {handoff} from './handoff.js'
 import {dictate} from './dictate.js'
 import {plazaReview} from './plaza-brief.js'
 import {markButton} from '../projects/worktable.js'
@@ -79,6 +80,8 @@ function preview(c,params){
  }),btn(fromIsland?'回到对话':'返回修改',fromIsland?()=>c.talk():c.pop)))
 }
 function compose(c,a){
+ if(!Object.keys(a).length)a.spoken=true
+ if(a.spoken)return handoff(c,a)
  const s=c.state()
  const round=a.type==='round'
  a.skill??=round?'round':'research'
