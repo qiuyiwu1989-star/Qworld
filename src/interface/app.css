@@ -253,3 +253,12 @@ details{border-block-end:1px solid var(--line);padding:10px 0}summary{font-size:
  #panel[data-page=plazaBrief] #panelHeader{padding-top:4px}
  .plazaLetter textarea{margin:5px 0;height:76px;padding:7px 10px}
 }
+
+/* The page and its excerpt share the same paper and margin. */
+.folio,.exhibit{display:block;width:100%;padding:16px 18px;margin:14px 0;background:#fffefa;border:1px solid var(--line);border-left:4px solid #cb8856;border-radius:5px 17px 17px 5px;box-shadow:0 4px 9px #61462309;text-align:left;overflow-wrap:anywhere}
+.folio .copy,.exhibit .excerpt{font-size:16px;line-height:1.9;font-weight:400;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
+.folio .row{justify-content:space-between}
+.exhibit strong{display:block;font-size:20px;line-height:1.5;margin:6px 0}
+.exhibit small{display:block;font-size:13px;color:var(--pine)}
+.exhibit .excerpt{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;margin:8px 0 14px;user-select:none;-webkit-user-select:none}
+.exhibit:focus-visible,.exhibit:hover{background:#fffdf5;border-left-color:var(--pine)}

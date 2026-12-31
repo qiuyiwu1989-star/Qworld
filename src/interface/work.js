@@ -190,6 +190,14 @@ export function dateField(value,change){
 function jobLine(c,j){
  return line(short(j.title,60),(j.demo?'演练 · ':'')+statuses[j.status]+' · '+names(j.team,c.state().guests)+' · '+time(j.updated),()=>c.open('detail',{id:j.id}))
 }
+function exhibit(c,j){
+ const v=latest(j)
+ const card=btn('',()=>c.open('detail',{id:j.id,n:v.n}),'exhibit')
+ card.append(el('small',names(j.team,c.state().guests)+' · 第 '+v.n+' 稿'),
+  el('strong',short(v.brief.title,60)),el('span',short(v.output.trim(),180),'excerpt'),
+  el('small','读全文　↗'))
+ return card
+}
 function tasks(c,a){
  const s=c.state()
  a.filter??='全部'
@@ -209,7 +217,7 @@ function tasks(c,a){
  jobs.length>0&&input(a.q,'搜索题目或成员',v=>{a.q=v;paint()}),list)
 }
 function flash(text){return el('div',text,'progress')}
-function decision(c,j,a){
+function decision(c,j,a,manuscript){
  const n=j.versions.length
  async function decide(action,note=''){
   await c.post('decision',{id:j.id,n,status:j.status,action,note,expectedReflection:a.expectedReflection})
@@ -224,10 +232,25 @@ function decision(c,j,a){
  }
  if(['blocked','changes','cancelled'].includes(j.status))return wrap('callout',p(v.error||v.decision||'等待调整'),row(primary('调整后重新交付',edit),j.status!=='cancelled'&&btn('取消委托',()=>decide('cancelled'))))
  if(j.status==='ready'){
-  const verdict=input(a.verdict||'','写下采纳依据或要修改的地方',v=>{a.verdict=v;a.editingN=n;a.editingStatus=j.status},3,1800)
-  const accept=primary(j.demo||j.trial?'采纳试做':'采纳并展出',()=>decide('accepted',verdict.value),'star')
+  const verdict=input(a.verdict||'','说说哪儿打动了你，或哪一句想再改改',v=>{a.verdict=v;a.editingN=n;a.editingStatus=j.status},3,1800)
+  const mic=dictate(c,verdict)
+  const quote=link('引用选中的原文',()=>{
+   const selection=window.getSelection()
+   if(!selection?.rangeCount||!manuscript.contains(selection.getRangeAt(0).commonAncestorContainer)||!selection.toString().trim())return say('请先在这份稿子里选中一句话。')
+   const next=verdict.value+(verdict.value?'\n':'')+'「'+selection.toString().trim()+'」\n'
+   if(next.length>=verdict.maxLength)return say('请选短一点，给意见留些空间。')
+   verdict.value=next
+   verdict.dispatchEvent(new Event('input',{bubbles:true}))
+   selection.removeAllRanges()
+   verdict.focus()
+   verdict.setSelectionRange(next.length,next.length)
+  })
+  quote.onmousedown=e=>e.preventDefault()
+  const send=action=>()=>mic.hasAttribute('aria-busy')?say('请先确认或取消语音输入。',true):decide(action,verdict.value)
+  const accept=primary(j.demo||j.trial?'采纳试做':'采纳并展出',send('accepted'),'star')
   if(v.flags?.length)accept.disabled=true
-  return wrap('break',title('由你验收'),p(j.goal),verdict,row(accept,btn('退回修改',()=>decide('changes',verdict.value)),btn('驳回',()=>decide('rejected',verdict.value),'danger')))
+  verdict.setAttribute('aria-label','对这份稿子的意见')
+  return wrap('break',title('由你验收'),verdict,row(mic,manuscript&&quote),row(accept,btn('退回修改',send('changes')),btn('驳回',send('rejected'),'danger')))
  }
  if(j.status==='accepted'){
   const revision=v.reflectionVersion??(j.reflection?1:0)
@@ -294,21 +317,24 @@ function detail(c,a){
    await c.post('guest',{action:'activate',id:g.id,job:j.id,n:v.n})
    c.first('resident',{id:g.id});say(g.name+' 已转正，可以安排项目了')
   },'peoplePlus'))
+ const manuscript=v.output&&copy(v.output)
+ const response=stale||isLatest?decision(c,j,a,manuscript):wrap('tinted',p(v.decision||v.error||statuses[v.status]),btn('回到最新稿',()=>c.open('detail',{id:j.id},true)))
  c.render('第 '+v.n+' 稿 · '+(skill(j.skill)?.label||'委托'),
  row(isLatest?tagFor(j):tag('过去版本 · '+statuses[v.status]),tag(providerName[j.provider]),j.trial&&tag('试岗','warm'),j.demo&&tag('演练','warm')),
- isLatest&&!j.trial&&!j.demo&&row(link('整理到项目',()=>c.open('projects',{job:j.id})),tab(j.important?'重要委托':'标为重要',!!j.important,async()=>{await c.post('importance',{id:j.id,n:v.n,status:j.status,important:!j.important});c.repaint()}),j.status==='accepted'&&btn('复验判断',()=>c.open('retest',{id:j.id}),'secondary','flag')),
  el('div',v.brief.title,'big'),note('主责　'+label(s,j.owner)+'　·　'+time(v.at)+(v.brief.due?'　·　计划 '+v.brief.due:'')),
+ manuscript&&wrap('folio',row(title('交付内容'),link('朗读',()=>c.open('speak',{text:v.output}))),manuscript),
+ v.output&&!v.flags?.length&&!j.trial&&!j.demo&&row(c.canTalk?.()&&btn('带回岛上聊',()=>c.bring(j.id,v.n),'secondary','chat'),markButton(c,j,v)),
+ v.check&&wrap(v.flags?.length?'callout':'tinted',el('b','本机核对'),p(v.check)),
+ disclose('材料与标准',p(v.brief.goal),copy(v.brief.context||'未附文字材料'),note('参与　'+names(j.team,s.guests)),v.feedback&&p('修改要求　'+v.feedback)),
+ !v.output&&v.steps.length>0&&wrap('callout',el('b','部分交付 · '+v.steps.length+' / '+j.team.length),p('尚未交回　'+names(j.team.filter(id=>!v.steps.some(t=>t.actor===id)),s.guests)),v.error&&v.actor&&note('中断岗位　'+label(s,v.actor)),note('展开已交回的步骤查看原文。未完成的整稿无法采纳。')),
+ response,
+ isLatest&&!j.trial&&!j.demo&&row(link('整理到项目',()=>c.open('projects',{job:j.id})),tab(j.important?'重要委托':'标为重要',!!j.important,async()=>{await c.post('importance',{id:j.id,n:v.n,status:j.status,important:!j.important});c.repaint()}),j.status==='accepted'&&btn('复验判断',()=>c.open('retest',{id:j.id}),'secondary','flag')),
  activation,g?.qualification?.job===j.id&&g.qualification.n===v.n&&line('转正所用的试岗成果',g.name+' · '+time(g.qualification.at)+(g.status==='retired'?' · 已停用':''),()=>c.open('guests')),
  checkin&&line('回到建设手帐 · 第 '+checkin.item+' 项',j.status==='accepted'?'采纳是对本稿的判断。请回到原入口亲自复验。':'查看原问题、验收目标与当前试用意见。',()=>c.open('planStep',{id:checkin.item}),'next','flag'),
  j.versions.length>1&&row(...j.versions.map(x=>tab('第 '+x.n+' 稿',v===x,()=>c.open('detail',{id:j.id,n:x.n},true)))),
- disclose('材料与标准',p(v.brief.goal),copy(v.brief.context||'未附文字材料'),note('参与　'+names(j.team,s.guests)),v.feedback&&p('修改要求　'+v.feedback)),
  j.type==='round'&&isLatest&&line(c.flat()?'逐席查看意见':'去议事厅看发言','对照初判、各人独立回答和最终决策',()=>c.council(j.id),'next','people'),
  v.brief.prior&&disclose('我的初判 · 未发送',copy(v.brief.prior)),
  j.team.length>1&&(fromIsland?disclose('这次接力是怎么做的？',note('按实际交接顺序列出查资料、执笔和复核。发言岗位共用本机千问，后说话的伙伴可以看到前一位的建议。')):disclose('这几份意见有多独立？',p(commonInputs(j,v)),j.provider!=='local'&&note('每人先看同一份材料，互相看不到还没交回的意见。'),...j.team.map(id=>note(label(s,id)+' · '+(j.provider==='local'?peer(s,id)?.role:focusOf(id,s.guests)))))),
- !v.output&&v.steps.length>0&&wrap('callout',el('b','部分交付 · '+v.steps.length+' / '+j.team.length),p('尚未交回　'+names(j.team.filter(id=>!v.steps.some(t=>t.actor===id)),s.guests)),v.error&&v.actor&&note('中断岗位　'+label(s,v.actor)),note('展开已交回的步骤查看原文。未完成的整稿无法采纳。')),
- v.output&&row(title('交付内容'),link('朗读',()=>c.open('speak',{text:v.output}))),v.output&&copy(v.output),
- v.output&&!v.flags?.length&&!j.trial&&!j.demo&&row(c.canTalk?.()&&btn('带回岛上聊',()=>c.bring(j.id,v.n),'secondary','chat'),markButton(c,j,v)),
- v.check&&wrap(v.flags?.length?'callout':'tinted',el('b','本机核对'),p(v.check)),
  v.sources.length>0&&title('原始出处'),...v.sources.map((x,i)=>citationBox(c,x,i)),
  v.steps.length>0&&title('实际交接'),
  ...v.steps.map(x=>disclose(label(s,x.actor)+' · '+x.tool+'　'+time(x.at),x.usage&&note('输入 '+x.usage.input+' · 输出 '+x.usage.output+' tokens'),x.output===v.output?note('见本稿交付内容'):copy(x.output))),
@@ -316,7 +342,6 @@ function detail(c,a){
  Object.hasOwn(v,'pastDecision')&&disclose('原采纳依据与撤回原因',p(v.pastDecision||'采纳时未填写'),note('撤回原因'),copy(v.decision)),
  v.reflection&&disclose('当时的复盘',copy(v.reflection)),retestNotes(j,v),
  v.cancellation&&note('取消说明　'+v.cancellation),
- stale||isLatest?decision(c,j,a):wrap('tinted',p(v.decision||v.error||statuses[v.status]),btn('回到最新稿',()=>c.open('detail',{id:j.id},true))),
  v.output&&!j.trial&&line(j.type==='round'?'转成下一份委托':'交给下一岗','选取想要带走的产物，另起一单复核或续做。',()=>c.open('followup',{id:j.id,n:v.n}),'next','pen'),
  row(j.versions.some(r=>r.output||r.steps.length||r.error)&&link('导出所有版本',()=>download('懿世界-'+j.id.slice(0,8)+'.md',pack(s,j))),isLatest&&v.output&&link('设备复核',()=>c.open('relay',{id:j.id})),isLatest&&v.output&&link('请外援评审',()=>c.open('exchange',{id:j.id})),link('委托簿',()=>c.first('tasks'))))
 }
@@ -399,5 +424,5 @@ function skillsPage(c){
 export const workViews={withdrawal,followup,tasks,compose,meet:(c,a)=>{a.type='round';a.skill='round';if(a.team?.length)a.owner??=a.team[0];compose(c,a)},detail,preview,skills:skillsPage,chat,exhibits:c=>{
  const jobs=c.state().jobs.filter(j=>j.status==='accepted'&&!j.trial&&!j.demo)
  const samples=c.state().jobs.filter(j=>j.status==='accepted'&&j.demo&&!j.trial)
- c.render('成果展',jobs.length?note('你已亲自采纳 '+jobs.length+' 份成果，点开可看历次交付。'):empty('留出第一件展品的位置','有一份委托通过验收后，作品会出现在这里。',btn('看委托',()=>c.open('tasks'))),...jobs.map(j=>jobLine(c,j)),samples.length&&disclose('演练作品 · '+samples.length,...samples.map(j=>jobLine(c,j))))
+ c.render('成果展',jobs.length?note('你已亲自采纳 '+jobs.length+' 份成果，点开作品读全文。'):empty('留出第一件展品的位置','有一份委托通过验收后，作品会出现在这里。',btn('看委托',()=>c.open('tasks'))),...jobs.map(j=>exhibit(c,j)),samples.length&&disclose('演练作品 · '+samples.length,...samples.map(j=>jobLine(c,j))))
 }}
