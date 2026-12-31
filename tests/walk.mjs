@@ -68,7 +68,7 @@ async function launch(width,height,flat=true){
  assert.equal(used.status,401)
 }
 async function localJob(){
- await press('compose');await view('compose');await tap('填入示例')
+ await press('compose');await view('compose');await tap('自己安排分工与细节');await tap('填入示例')
  await tap('核对本机委托');await shown('演练委托');await tap('转为正式委托');await shown('正式委托');await shown('开始处理')
  assert.equal(state().jobs.length,0)
  await tap('开始处理');await shown('由你验收');await checkWidth()
@@ -189,7 +189,13 @@ async function teamwork(){
  await tap('转成下一份委托');await view('followup');await box.getByText(/^带上 .+ 的发言/).first().click()
  await tap('拟下一单');await view('compose')
  assert.equal(prompts.length-before,3)
- await press('close');await press('people');await tap('范德 · 知识整理');await tap('聊一聊')
+ await press('close');await press('people');await tap('范德 · 知识整理');await tap('交办 · 找资料')
+ await shown('想请范德做什么？')
+ await box.getByLabel('给伙伴的口信').fill('Claude，写一句开场白')
+ await tap('看分工');await shown('这句话和当前人选有冲突。请改一下称呼，或手动指定分工。')
+ await box.getByLabel('给伙伴的口信').fill('帮我找关于自主提问的资料')
+ await tap('看分工');await shown('交给 范德');await shown('自主提问')
+ await tap('返回修改');await press('back');await tap('聊一聊')
  await box.locator('textarea').fill('长耗时测试');await tap('预览并发送');await tap('确认发送 1 次')
  await shown('停止');await until(s=>s.jobs[0].status==='running')
  await tap('停止');await until(s=>s.jobs[0].status==='cancelled')

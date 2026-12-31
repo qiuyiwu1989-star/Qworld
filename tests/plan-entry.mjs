@@ -158,7 +158,7 @@ async function check(id){
  const heading=await page.locator('#title').innerText()
  assert.equal(actual,route,'实际到达「'+heading+'」('+actual+')，预期「'+title+'」('+route+')')
  assert.equal(heading,title)
- await sheet.getByText(action,{exact:false}).first().waitFor({timeout:2000})
+ await sheet.getByText(route==='compose'?/交付与验收|自己安排分工与细节/:action,{exact:false}).first().waitFor({timeout:2000})
  const body=await sheet.innerText()
  if(kinds[id]){
   assert.equal(await button(kinds[id]).getAttribute('aria-pressed'),'true','未选中 '+kinds[id])

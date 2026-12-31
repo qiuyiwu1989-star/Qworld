@@ -35,7 +35,7 @@ try{
  const iam=name=>pg.locator('#labels .person').filter({hasText:name})
  const badge=(name,status)=>iam(name).filter({hasText:status}).waitFor({timeout:15000})
  await iam('iMac').waitFor()
- await press('compose')
+ await press('compose');await tap('自己安排分工与细节')
  await sheet.locator('textarea').first().fill('技术复核')
  await sheet.locator('textarea').nth(1).fill('我自己补上的验收条件')
  await tap('按题目推荐')

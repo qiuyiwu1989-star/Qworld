@@ -53,7 +53,7 @@ function resident(c,{id}){
  const doing=jobs.find(j=>isWorkJob(j)&&(active(j.status)||['ready','changes','blocked'].includes(j.status)))
  c.render(r.name+' · '+r.role,row(portrait(i),wrap('grow',p(r.description||r.goal))),
  currentLine(c,id),
- row(i>=0&&c.canTalk?.()?primary('当面聊聊',()=>c.talk(id),'chat'):primary('聊一聊',()=>c.open('chat',{id}),'chat'),btn(i<0?r.status==='trial'?'发起试做':'交办任务':'交办 · '+skill(skillId).label,()=>c.open('compose',{skill:skillId,owner:id}),'secondary','paper')),
+ row(i>=0&&c.canTalk?.()?primary('当面聊聊',()=>c.talk(id),'chat'):primary('聊一聊',()=>c.open('chat',{id}),'chat'),btn(i<0?r.status==='trial'?'发起试做':'交办任务':'交办 · '+skill(skillId).label,()=>c.open('compose',{skill:skillId,owner:id,spoken:r.status!=='trial'}),'secondary','paper')),
  i>=0&&c.canTalk?.()&&link('选通道或看往期对话',()=>c.open('chat',{id})),
  i>=0&&row(!c.flat()&&btn(buddy?'结束同行':'一起散步',()=>{c.world().accompany(buddy?-1:i);c.interaction()}),btn('进'+r.home,()=>c.roomOpen(rooms[i])),joinButton()),
  i<0&&r.status==='active'&&wrap('tinted',el('b','文字岗位 · 已转正'),note('可以临时约到广场，也可以请这位伙伴参加圆桌或负责项目。见面不会改变小队或发出委托。'),
@@ -103,7 +103,7 @@ function guests(c,a){
  p(g.goal),note(g.permission),
  proof&&line(g.qualification?'查看转正依据':'已采纳的试岗成果',short(proof.title,55)+' · 第 '+n+' 稿',()=>c.open('detail',{id:proof.id,n})),
  g.status==='active'&&link('查看岗位与组队',()=>c.open('resident',{id:g.id})),
- g.status!=='retired'&&row(btn(g.status==='trial'?'试做一份':'交办任务',()=>c.open('compose',{owner:g.id,skill:'write',goal:g.goal})),
+ g.status!=='retired'&&row(btn(g.status==='trial'?'试做一份':'交办任务',()=>c.open('compose',{owner:g.id,skill:'write',goal:g.goal,spoken:g.status==='active'})),
  g.status==='trial'&&proof&&btn('确认转正',async()=>{await c.post('guest',{action:'activate',id:g.id,job:proof.id,n});c.repaint()}),
  btn('停用',async()=>{if(confirm('停用“'+g.name+'”？会保留过去的委托。')){await c.post('guest',{action:'retire',id:g.id});c.repaint()}},'danger')))
  }))
